@@ -491,6 +491,8 @@ class MainActivity : Activity() {
             if (AgentControl.isEnabled(this)) AgentControl.start(this) // dołożenie/zdjęcie typu „camera” z pierwszego planu
             render()
         }
+        text("Aparat: przedni (selfie) — po odblokowaniu patrzysz w ekran, więc widzi Ciebie i otoczenie za Tobą; wyglądu osób nie opisuje.")
+        Llm.backend?.let { text("Model: $it") }
         Llm.visionError?.let { text("Uwaga: ${it.take(300)}") }
         AgentDb.get(this).since("camera", startOfToday()).filter { it.kind == "summary" }.takeLast(4)
             .forEach { text("${hm.format(Date(it.ts))} ${it.data}") }

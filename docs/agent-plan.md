@@ -187,6 +187,7 @@ czatem albo rozmową głosową.
 - **Włączanie:** domyślnie wyłączona — przełącznik + uprawnienie aparatu.
   Typ usługi `camera` nadawany tylko z pierwszego planu, jak mikrofon. Nie działa w trybie oszczędzania energii.
 - **Czat** dostaje 4 ostatnie opisy z kamery.
+- **Wynik (2026-11-29):** analiza obrazu działa na Pixelu 10 Pro; użytkownik ocenia opisy jako trafne.
 - **Następny krok:** zdjęcia z kontekstu dźwięku, gdy telefon leży ekranem do góry (czujniki).
 
 ## Rozmowa głosowa na żywo (Etap 3e)
