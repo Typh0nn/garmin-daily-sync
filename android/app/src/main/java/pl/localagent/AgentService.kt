@@ -182,8 +182,34 @@ class AgentService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    /** Odpowiedź na wiadomość wpisaną w powiadomieniu: Gemma odpisuje kolejnym popupem. */
-    // Osobny wątek: generowanie trwa kilka sekund i nie może wstrzymywać nasłuchu otoczenia ani zbierania danych.
+    private fun powerSave(): Boolean = getSystemService(PowerManager::class.java).isPowerSaveMode
+
+    private fun collect() {
+        try {
+            UsageCollector.collect(this, db)
+        } catch (e: Exception) {
+            db.log("error", "usage", e.toString())
+        }
+        // Zegarek: synchronizacja co 15 min (oszczędzanie energii: co godzinę).
+        // Gdyby Gadgetbridge nie zgłosił końca synchronizacji, eksport i tak ruszy po 3 min.
+        if (Gadgetbridge.requestSyncIfDue(this, if (powerSave()) 60 * 60_000L else 15 * 60_000L)) {
+            handler.postDelayed({ Gadgetbridge.requestExport(this) }, 3 * 60_000L)
+        }
+        importWatch()
+    }
+
+    private fun importWatch() {
+        try {
+            Gadgetbridge.importIfChanged(this, db)
+        } catch (e: Exception) {
+            db.log("error", "watch_import", e.toString())
+        }
+    }
+
+    /**
+     * Odpowiedź na wiadomość wpisaną w powiadomieniu: Gemma odpisuje kolejnym popupem.
+     * Osobny wątek: generowanie trwa kilka sekund i nie może wstrzymywać nasłuchu otoczenia ani zbierania danych.
+     */
     fun enqueueAnswer(text: String) = Thread { answer(this, text) }.start()
 
     companion object {
