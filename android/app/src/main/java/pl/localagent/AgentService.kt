@@ -96,6 +96,7 @@ class AgentService : Service() {
             Context.RECEIVER_EXPORTED
         )
         db.log("agent", "started")
+        instance = this
         handler.post { updateMic() }
         handler.post(tick)
     }
@@ -149,9 +150,6 @@ class AgentService : Service() {
 
     /** Ponowny start z otwartej aplikacji: okazja, by dołożyć mikrofon, jeśli wcześniej się nie dało. */
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_ANSWER && ::handler.isInitialized) {
-            intent.getStringExtra(EXTRA_TEXT)?.let { text -> handler.post { answer(text) } }
-        }
         if (::handler.isInitialized && !micType &&
             AgentControl.micEnabled(this) && AmbientListener.hasPermission(this)
         ) {
@@ -177,6 +175,7 @@ class AgentService : Service() {
             unregisterReceiver(watchReceiver)
             thread.quitSafely()
             db.log("agent", "stopped")
+            instance = null
         }
         super.onDestroy()
     }
@@ -184,40 +183,21 @@ class AgentService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     /** Odpowiedź na wiadomość wpisaną w powiadomieniu: Gemma odpisuje kolejnym popupem. */
-    private fun answer(text: String) {
-        try {
-            Notifier.nudge(this, Assistant.reply(this, text), logChat = false)
-        } catch (t: Throwable) {
-            db.log("error", "answer", t.toString())
-        }
-    }
+    // Osobny wątek: generowanie trwa kilka sekund i nie może wstrzymywać nasłuchu otoczenia ani zbierania danych.
+    fun enqueueAnswer(text: String) = Thread { answer(this, text) }.start()
 
     companion object {
-        const val ACTION_ANSWER = "pl.localagent.ANSWER"
-        const val EXTRA_TEXT = "text"
-    }
+        /** Działająca usługa (ten sam proces) — odbiornik powiadomień przekazuje jej wiadomości bez ponownego startu. */
+        @Volatile var instance: AgentService? = null
 
-    private fun powerSave(): Boolean = getSystemService(PowerManager::class.java).isPowerSaveMode
-
-    private fun collect() {
-        try {
-            UsageCollector.collect(this, db)
-        } catch (e: Exception) {
-            db.log("error", "usage", e.toString())
-        }
-        // Zegarek: synchronizacja co 15 min (oszczędzanie energii: co godzinę).
-        // Gdyby Gadgetbridge nie zgłosił końca synchronizacji, eksport i tak ruszy po 3 min.
-        if (Gadgetbridge.requestSyncIfDue(this, if (powerSave()) 60 * 60_000L else 15 * 60_000L)) {
-            handler.postDelayed({ Gadgetbridge.requestExport(this) }, 3 * 60_000L)
-        }
-        importWatch()
-    }
-
-    private fun importWatch() {
-        try {
-            Gadgetbridge.importIfChanged(this, db)
-        } catch (e: Exception) {
-            db.log("error", "watch_import", e.toString())
+        /** Odpowiedź agenta jako popup; błąd też trafia do czatu i popupu, zamiast znikać po cichu. */
+        fun answer(ctx: Context, text: String) {
+            try {
+                Notifier.nudge(ctx, Assistant.reply(ctx, text), logChat = false)
+            } catch (t: Throwable) {
+                AgentDb.get(ctx).log("error", "answer", t.toString())
+                Notifier.nudge(ctx, "Nie udało się odpowiedzieć: ${t.message ?: t.javaClass.simpleName}")
+            }
         }
     }
 }

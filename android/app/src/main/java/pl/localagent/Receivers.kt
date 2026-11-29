@@ -30,12 +30,18 @@ class ActionReceiver : BroadcastReceiver() {
                 // Rozmowy z agentem są zapamiętywane w całości.
                 if (!text.isNullOrBlank()) {
                     AgentDb.get(ctx).log("chat", "user", text)
-                    // Agent odpisuje kolejnym popupem (model działa w usłudze agenta).
-                    if (AgentControl.isEnabled(ctx) && Llm.modelName(ctx) != null) {
-                        ctx.startForegroundService(
-                            Intent(ctx, AgentService::class.java)
-                                .setAction(AgentService.ACTION_ANSWER).putExtra(AgentService.EXTRA_TEXT, text)
-                        )
+                    // Agent odpisuje kolejnym popupem: przez działającą usługę (ten sam proces),
+                    // a gdy nie działa — w tle odbiornika (goAsync).
+                    if (Llm.modelName(ctx) != null) {
+                        val service = AgentService.instance
+                        if (service != null) {
+                            service.enqueueAnswer(text)
+                        } else {
+                            val pending = goAsync()
+                            Thread {
+                                try { AgentService.answer(ctx, text) } finally { pending.finish() }
+                            }.start()
+                        }
                     }
                 }
                 Notifier.cancel(ctx, id)
