@@ -355,7 +355,7 @@ class MainActivity : Activity() {
     }
 
     private fun placesSection() {
-        header("Miejsca (dom / praca / w drodze)")
+        header("Miejsca (dom / w drodze / poza domem)")
         if (!Places.hasForeground(this)) {
             button("✗ Lokalizacja — nadaj") {
                 requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 4)
@@ -373,7 +373,7 @@ class MainActivity : Activity() {
         Places.NAMES.forEach { name ->
             val s = saved[name]
             text(if (s == null) "„$name”: nie zapisano" else "„$name”: zapisano" + (s.ssid?.let { " (Wi-Fi: $it)" } ?: ""))
-            button(if (s == null) "To jest „$name” (zapisz obecne miejsce)" else "Zapisz „$name” ponownie tutaj") {
+            button(if (s == null) "To jest $name (zapisz obecne miejsce)" else "Zapisz $name ponownie tutaj") {
                 placeStatus = "Ustalam położenie…"
                 render()
                 Places.saveCurrent(this, name) { msg -> placeStatus = msg; render() }

@@ -26,7 +26,7 @@ object PlaceLogic {
         return 2 * r * asin(sqrt(a))
     }
 
-    /** Wi-Fi zapisanego miejsca > promień od zapisanego punktu > ruch („w drodze”) > „inne”. */
+    /** Wi-Fi zapisanego miejsca > promień od zapisanego punktu > ruch („w drodze”) > „poza domem”. */
     fun classify(
         lat: Double?, lon: Double?, speedMps: Float?, ssid: String?,
         saved: List<Saved>, radiusM: Double = 150.0,
@@ -37,7 +37,7 @@ object PlaceLogic {
                 .minByOrNull { distanceM(lat, lon, it.lat, it.lon) }?.let { return it.name }
         }
         if (speedMps != null && speedMps > 2f) return "w drodze"
-        return "inne"
+        return "poza domem"
     }
 
     /** Czas w miejscach w oknie [from, to) z przejść stanu (czas, etykieta) posortowanych rosnąco. */
@@ -58,10 +58,11 @@ object PlaceLogic {
 /**
  * Miejsca: co 15 min (oszczędzanie energii: co godzinę) jedna lokalizacja + nazwa sieci Wi-Fi → etykieta.
  * Do bazy trafia tylko zmiana etykiety (place/state); surowych współrzędnych nie zapisujemy.
- * Zapisane są tylko punkty wskazane przez użytkownika („To jest Dom / Praca”).
+ * Zapisany jest tylko punkt wskazany przez użytkownika („To jest dom”).
  */
 object Places {
-    val NAMES = listOf("dom", "praca")
+    // Użytkownik pracuje z domu: śledzimy tylko dom (praca wynika z kalendarza, klawiatury i ekranu).
+    val NAMES = listOf("dom")
     private const val KEY_LAST_CHECK = "place_last_check"
 
     fun hasForeground(ctx: Context) =
@@ -100,7 +101,7 @@ object Places {
             val label = PlaceLogic.classify(
                 loc?.latitude, loc?.longitude, loc?.takeIf { it.hasSpeed() }?.speed, currentSsid(ctx), saved(ctx)
             )
-            if (loc == null && label == "inne") return@locate // brak danych — nie zgadujemy
+            if (loc == null && label == "poza domem") return@locate // brak danych — nie zgadujemy
             if (current(db)?.data != label) db.log("place", "state", label)
         }
     }

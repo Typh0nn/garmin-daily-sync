@@ -23,7 +23,7 @@ class PlaceLogicTest {
         assertEquals("w drodze", PlaceLogic.classify(52.20, 21.00, 8f, null, listOf(home, work)))
 
     @Test fun elsewhere() =
-        assertEquals("inne", PlaceLogic.classify(52.20, 21.00, 0.5f, "Kawiarnia", listOf(home, work)))
+        assertEquals("poza domem", PlaceLogic.classify(52.20, 21.00, 0.5f, "Kawiarnia", listOf(home, work)))
 
     @Test fun durationsIncludeStateCarriedFromBeforeWindow() {
         val h = 3_600_000L
