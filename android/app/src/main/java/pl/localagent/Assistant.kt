@@ -9,7 +9,7 @@ import java.util.Locale
 /** Rozmowa z agentem: rola, kontekst dnia z lokalnych danych i pamięć rozmów (tabela events, source=chat). */
 object Assistant {
 
-    private val SYSTEM = """
+    val SYSTEM = """
         Jesteś osobistym agentem użytkownika działającym wyłącznie na jego telefonie (Pixel).
         Pomagasz mu dbać o stres, sen, zdrowe nawyki (w tym ograniczanie doomscrollingu) i organizację czasu.
         Zasady:

@@ -148,6 +148,20 @@ czatem albo rozmową głosową.
   - ostatnie 8 wiadomości jako historia.
 - **Pamięć modelu:** zwalniany po 10 min bezczynności, ponowne ładowanie trwa ~2 s.
 
+## Scenariusz spotkania (Etap 3c)
+
+- **Spotkanie** = rozmowa z mikrofonu (`rozmowa`/`telefon`) ≥ 5 min.
+  - Przerwy ≤ 3 min łączymy w jedną rozmowę; koniec to 3 min bez rozmowy (`Episodes.find`, testy w `EpisodesTest`).
+  - Sam kalendarz to za mało (bloki typu „Bufor”), ale z niego bierzemy tytuł.
+- **Po końcu rozmowy:**
+  1. synchronizacja zegarka i czekanie na import (≤ 4 min);
+  2. stres w trakcie: średnia, szczyt, minuty ≥76, porównanie z normą (średnia z 7 dni poza rozmową);
+  3. Gemma pisze 2–3 zdania: obserwacja z liczbami, jeden krok dopasowany do czasu do następnego punktu w kalendarzu, „Jak poszło?”.
+- **Kanał:** podwyższony stres (≥5 min ≥76, średnia ≥50 albo norma +10) → popup (także na zegarku); spokojna rozmowa → tylko czat.
+- **W trakcie rozmowy** powiadomienia agenta czekają (`MeetingWatcher.active`).
+- **Zapis:** `episode/talk` = przedział|tytuł|śr|maks|min wysokiego|próbki; widoczne w sekcji „Rozmowy i spotkania dziś”.
+- **Wymaga** włączonego mikrofonu (w trybie oszczędzania energii nasłuch jest wstrzymany, więc spotkań nie wykrywa).
+
 ## Notatki techniczne: baza Gadgetbridge (schemat 163)
 
 Tabele greenDAO (nazwy kolumn w UPPER_SNAKE), wspólne kolumny: `TIMESTAMP`, `DEVICE_ID`, `USER_ID`.

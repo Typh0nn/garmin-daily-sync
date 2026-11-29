@@ -103,6 +103,7 @@ class MainActivity : Activity() {
 
         watchSection()
         ambientSection()
+        meetingSection()
         screenSection()
         modelSection()
 
@@ -315,6 +316,31 @@ class MainActivity : Activity() {
         close(System.currentTimeMillis())
         if (totals.isEmpty()) text("Brak danych z dzisiaj.")
         totals.entries.sortedByDescending { it.value }.forEach { (label, ms) -> text("${minutes(ms)}  $label") }
+    }
+
+    private fun meetingSection() {
+        header("Rozmowy i spotkania dziś")
+        val talks = AgentDb.get(this).since("episode", startOfToday()).filter { it.kind == "talk" }
+        if (talks.isEmpty()) text("Brak (liczą się rozmowy ≥ 5 min wykryte przez mikrofon).")
+        talks.forEach {
+            val f = it.data.split('|') // przedział|tytuł|śr|maks|min wysokiego|próbki
+            val stress = if (f.getOrNull(2).isNullOrEmpty()) "za mało danych o stresie"
+            else "stres śr. ${f[2]}, szczyt ${f[3]}, wysoki ${f[4]} min"
+            text("${f[0]} ${f.getOrNull(1).orEmpty()} — $stress")
+        }
+        if (MeetingWatcher.active) text("Teraz trwa rozmowa — powiadomienia agenta czekają.")
+        button("Przeanalizuj ostatnią rozmowę teraz") {
+            val now = System.currentTimeMillis()
+            val states = AgentDb.get(this).since("audio", now - 6 * 3_600_000L)
+                .filter { it.kind == "state" }.map { it.ts to it.data }
+            val last = Episodes.find(states, now).lastOrNull()
+            if (last == null) {
+                text("Nie znalazłem rozmowy ≥ 5 min z ostatnich 6 godzin.")
+            } else {
+                text("Analizuję (synchronizacja zegarka do ~4 min, potem wiadomość w czacie/popupie)…")
+                MeetingWatcher.processNow(this, last.copy(end = minOf(last.end, now), ongoing = false))
+            }
+        }
     }
 
     private fun screenSection() {

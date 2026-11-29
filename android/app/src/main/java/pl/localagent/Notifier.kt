@@ -73,7 +73,8 @@ object Notifier {
     fun nudge(ctx: Context, text: String, logChat: Boolean = true) {
         val db = AgentDb.get(ctx)
         if (logChat) db.log("chat", "agent", text)
-        if (isQuiet(ctx)) {
+        // Cisza: tryb Nie przeszkadzać / Pora snu albo rozmowa w toku (agent nie przerywa spotkań).
+        if (isQuiet(ctx) || MeetingWatcher.active) {
             val prefs = AgentControl.prefs(ctx)
             val held = JSONArray(prefs.getString(HELD, "[]")).put(text)
             prefs.edit().putString(HELD, held.toString()).apply()

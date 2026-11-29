@@ -196,6 +196,11 @@ class AgentService : Service() {
             handler.postDelayed({ Gadgetbridge.requestExport(this) }, 3 * 60_000L)
         }
         importWatch()
+        try {
+            MeetingWatcher.tick(this, db)
+        } catch (e: Exception) {
+            db.log("error", "meeting_tick", e.toString())
+        }
     }
 
     private fun importWatch() {
