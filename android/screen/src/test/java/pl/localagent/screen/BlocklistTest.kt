@@ -1,4 +1,4 @@
-package pl.localagent
+package pl.localagent.screen
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

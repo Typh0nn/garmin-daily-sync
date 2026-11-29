@@ -7,6 +7,12 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Wymiana danych z modułem „Agent Ekran” (ten sam klucz podpisu). -->
+    <permission
+        android:name="pl.localagent.permission.INTERNAL"
+        android:label="Agent: komunikacja wewnętrzna"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="pl.localagent.permission.INTERNAL" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission
@@ -60,6 +66,15 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+
+        <receiver
+            android:name=".ScreenStatsReceiver"
+            android:exported="true"
+            android:permission="pl.localagent.permission.INTERNAL">
+            <intent-filter>
+                <action android:name="pl.localagent.action.SCREEN_SCROLLS" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name=".ActionReceiver"

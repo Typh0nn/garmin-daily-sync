@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "agent"
-include(":app")
+include(":app", ":screen")

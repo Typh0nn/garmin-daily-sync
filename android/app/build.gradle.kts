@@ -15,7 +15,7 @@ android {
         targetSdk = 36
         // CI podaje numer buildu, żeby każda wersja instalowała się jako aktualizacja.
         versionCode = (findProperty("versionCode") as String?)?.toInt() ?: 1
-        versionName = "0.1.0"
+        versionName = "0.1.$versionCode"
         // Tylko Pixel (arm64): bez tego biblioteki MediaPipe dla 4 architektur dają APK ~150 MB.
         ndk { abiFilters += "arm64-v8a" }
     }

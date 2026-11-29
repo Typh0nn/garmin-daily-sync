@@ -104,8 +104,20 @@ czatem albo rozmową głosową.
 - **Ryzyko:** aplikacje bankowe mogą reagować na samo włączenie usługi ułatwień dostępu.
 - **BLOKER (2026-11-29):** Play Protect („rozszerzona ochrona przed oszustwami”) blokuje instalację z przeglądarki,
   komunikatora lub menedżera plików aplikacji z usługą ułatwień dostępu (także z dostępem do powiadomień lub SMS).
-  Od wersji 12 usługa `ScreenReader` jest wyjęta z manifestu głównej aplikacji (kod zostaje).
-  Odczyt ekranu trafi do osobnego modułu instalowanego przez ADB/Shizuku albo zostanie pominięty (decyzja użytkownika).
+  Wyłączenie Play Protect jest u użytkownika niemożliwe, komputera brak.
+- **Rozwiązanie:** odczyt ekranu żyje w osobnym APK **„Agent Ekran”** (`android/screen`, pakiet `pl.localagent.screen`).
+  Główny Agent nie ma ułatwień dostępu i instaluje się z linku normalnie.
+  - **Instalacja modułu:** przez Obtainium.
+    Repozytorium `https://github.com/Typh0nn/garmin-daily-sync`, filtr APK (regex) `agent-screen`.
+    Jeśli Play Protect zablokuje i tę instalację, w Obtainium włącz instalację przez Shizuku
+    (Shizuku ze Sklepu Play, uruchamiane przez debugowanie bezprzewodowe na telefonie).
+  - **Komunikacja moduł ↔ Agent:** tylko z uprawnieniem `pl.localagent.permission.INTERNAL` (signature, ten sam klucz).
+    - Moduł → Agent: broadcast `SCREEN_SCROLLS` co minutę.
+    - Agent → moduł: `ScreenProvider` (`/context`: tekst w pamięci; `/blocklist`) oraz broadcast `BLOCK_TOGGLE`.
+- **Wydania:** każdy build tworzy wydanie `v0.1.N` z `agent.apk` i `agent-screen.apk`; trzymamy 5 ostatnich.
+  Stałe linki:
+  - `https://github.com/Typh0nn/garmin-daily-sync/releases/latest/download/agent.apk`
+  - `https://github.com/Typh0nn/garmin-daily-sync/releases/latest/download/agent-screen.apk`
 
 ## Notatki techniczne: baza Gadgetbridge (schemat 163)
 

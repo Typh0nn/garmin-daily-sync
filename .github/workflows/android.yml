@@ -53,24 +53,28 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: agent-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: agent-debug-apks
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/screen/build/outputs/apk/debug/screen-debug.apk
           retention-days: 14
 
-      # Stały link do pobrania na telefonie:
-      # https://github.com/Typh0nn/garmin-daily-sync/releases/download/agent-latest/agent.apk
-      - name: Publish APK (release agent-latest)
+      # Każdy build = osobne wydanie v0.1.N (Obtainium rozpoznaje aktualizacje po wersji).
+      # Stałe linki do najnowszej wersji:
+      #   https://github.com/Typh0nn/garmin-daily-sync/releases/latest/download/agent.apk
+      #   https://github.com/Typh0nn/garmin-daily-sync/releases/latest/download/agent-screen.apk
+      - name: Publish APKs (release v0.1.N)
         if: env.AGENT_KEYSTORE != ''
         env:
           GH_TOKEN: ${{ github.token }}
+          V: 0.1.${{ github.run_number }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk agent.apk
-          gh release view agent-latest >/dev/null 2>&1 || \
-            gh release create agent-latest --prerelease --target "$GITHUB_SHA" \
-              --title "Agent — najnowszy build" \
-              --notes "Automatyczny build aplikacji Agent (Pixel). Instaluj tylko na własnym telefonie."
-          gh release upload agent-latest agent.apk --clobber
-          # Opis wydania jest tylko informacyjny: chwilowy błąd API nie psuje buildu.
-          gh release edit agent-latest \
-            --notes "Build #${{ github.run_number }} z commita ${GITHUB_SHA::7}. Instaluj tylko na własnym telefonie." \
-            || echo "::warning::Nie udało się zaktualizować opisu wydania"
+          cp screen/build/outputs/apk/debug/screen-debug.apk agent-screen.apk
+          gh release create "v$V" agent.apk agent-screen.apk --target "$GITHUB_SHA" --latest \
+            --title "Agent $V" \
+            --notes "Build #${{ github.run_number }} z commita ${GITHUB_SHA::7}. agent.apk — główna aplikacja; agent-screen.apk — moduł odczytu ekranu (instalacja przez Obtainium). Instaluj tylko na własnym telefonie."
+          # Porządki (niekrytyczne): stare wydanie z ruchomym tagiem i wszystko poza 5 najnowszymi wersjami.
+          gh release delete agent-latest --cleanup-tag -y 2>/dev/null || true
+          gh release list --limit 100 --json tagName -q '.[].tagName' | grep '^v0\.' | tail -n +6 \
+            | xargs -r -I{} gh release delete {} --cleanup-tag -y || echo "::warning::Nie udało się usunąć starych wydań"

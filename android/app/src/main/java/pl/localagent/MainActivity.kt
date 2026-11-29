@@ -248,10 +248,22 @@ class MainActivity : Activity() {
     }
 
     private fun screenSection() {
-        header("Ekran (odczyt treści)")
+        header("Ekran (moduł „Agent Ekran”)")
         // Usługa ułatwień dostępu blokuje instalację z przeglądarki (Play Protect, ochrona przed oszustwami),
-        // więc odczyt ekranu trafi do osobnego modułu instalowanego inaczej (docs/agent-plan.md).
-        text("Odczyt ekranu będzie osobnym modułem. Na razie agent zna tylko aplikację i czas jej użycia.")
+        // więc odczyt ekranu jest osobnym APK instalowanym przez Obtainium/Shizuku (docs/agent-plan.md).
+        if (!ScreenModule.isInstalled(this)) {
+            text(
+                "Nie zainstalowany. Zainstaluj „Agent Ekran” przez Obtainium: repozytorium " +
+                    "github.com/Typh0nn/garmin-daily-sync, filtr APK: agent-screen"
+            )
+            return
+        }
+        if (!ScreenModule.isEnabled(this)) {
+            text("Zainstalowany, ale wyłączony: Ułatwienia dostępu → Pobrane aplikacje → „Agent: odczyt ekranu”.")
+            button("Otwórz ułatwienia dostępu") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        } else {
+            text("Włączony. Tekst zostaje tylko w pamięci modułu; do Agenta trafia samo przewijanie.")
+        }
 
         // Przewijanie dziś (podstawa do wykrywania doomscrollingu).
         val scrolls = HashMap<String, Int>()
@@ -264,16 +276,18 @@ class MainActivity : Activity() {
 
         // Czarna lista: dzisiejsze aplikacje z przełącznikiem „czytaj / nie czytaj”.
         text("Czarna lista (dotknij, aby zmienić):")
-        UsageCollector.durations(AgentDb.get(this), startOfToday(), System.currentTimeMillis())
-            .map { it.first }.filter { it != packageName }.take(10).forEach { pkg ->
-                when {
-                    Blocklist.isDefaultBlocked(pkg) -> text("⛔ ${label(pkg)} (zawsze pomijana)")
-                    Blocklist.isBlocked(this, pkg) -> button("⛔ ${label(pkg)}: nie czytam") {
-                        Blocklist.toggle(this, pkg); render()
-                    }
-                    else -> button("👁 ${label(pkg)}: czytam") { Blocklist.toggle(this, pkg); render() }
-                }
+        val apps = UsageCollector.durations(AgentDb.get(this), startOfToday(), System.currentTimeMillis())
+            .map { it.first }.filter { it != packageName && it != ScreenModule.PKG }.take(10)
+        val states = ScreenModule.blocklist(this, apps)
+        apps.forEach { pkg ->
+            val toggle: () -> Unit = { ScreenModule.toggleBlock(this, pkg); content.postDelayed({ render() }, 400) }
+            when (states[pkg]) {
+                2 -> text("⛔ ${label(pkg)} (zawsze pomijana)")
+                1 -> button("⛔ ${label(pkg)}: nie czytam", toggle)
+                0 -> button("👁 ${label(pkg)}: czytam", toggle)
+                else -> text("? ${label(pkg)}")
             }
+        }
     }
 
     private fun granted(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
