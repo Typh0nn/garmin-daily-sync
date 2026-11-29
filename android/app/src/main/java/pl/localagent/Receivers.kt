@@ -32,7 +32,7 @@ class ActionReceiver : BroadcastReceiver() {
                     AgentDb.get(ctx).log("chat", "user", text)
                     // Agent odpisuje kolejnym popupem: przez działającą usługę (ten sam proces),
                     // a gdy nie działa — w tle odbiornika (goAsync).
-                    if (Llm.modelName(ctx) != null) {
+                    if (AgentControl.isEnabled(ctx) && Llm.modelName(ctx) != null) {
                         val service = AgentService.instance
                         if (service != null) {
                             service.enqueueAnswer(text)

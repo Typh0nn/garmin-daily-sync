@@ -25,9 +25,11 @@ class ScreenReader : AccessibilityService() {
     private var lastUrl: String? = null
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
+        val now = System.currentTimeMillis()
+        // Agent wyłączony: nic nie czytamy (dopisujemy tylko licznik przewijania sprzed wyłączenia).
+        if (!AgentControl.isEnabled(this)) { flush(now); return }
         val pkg = event.packageName?.toString() ?: return
         if (pkg == packageName || Blocklist.isBlocked(this, pkg)) return
-        val now = System.currentTimeMillis()
 
         when (event.eventType) {
             AccessibilityEvent.TYPE_VIEW_SCROLLED -> scrolls[pkg] = (scrolls[pkg] ?: 0) + 1
@@ -110,6 +112,12 @@ object ScreenContext {
         this.pkg = pkg
         this.text = text.take(MAX_CHARS)
         this.at = at
+    }
+
+    fun clear() {
+        pkg = null
+        text = ""
+        at = 0
     }
 }
 

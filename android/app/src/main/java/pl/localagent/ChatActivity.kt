@@ -69,6 +69,14 @@ class ChatActivity : Activity() {
         loadHistory()
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (!voice.live) {
+            status.text = if (AgentControl.isEnabled(this)) "" else
+                "Agent wyłączony — obserwacja wstrzymana. Czat działa na danych zebranych do tej pory."
+        }
+    }
+
     private fun loadHistory() {
         list.removeAllViews()
         val history = AgentDb.get(this).latest("chat", 40)

@@ -16,6 +16,11 @@ czatem albo rozmową głosową.
 5. **Cisza:** respektuje tryb „Nie przeszkadzać” i „Porę snu” Pixela. W tym czasie wstrzymuje wiadomości i wysyła je później.
 6. **Wł./wył. jednym ruchem:** kafelek w szybkich ustawieniach i przycisk w powiadomieniu.
    W trybie oszczędzania energii agent ogranicza działanie.
+   **Wyłączony** = nic nie obserwuje: stoją usługa (mikrofon, kamera, zbieranie co minutę), odczyt ekranu
+   i historia przeglądania. Popupy i wstrzymane wiadomości znikają (zostają w czacie), a model zwalnia pamięć.
+   Czat działa dalej, z informacją, że obserwacja jest wstrzymana.
+   **Po ponownym włączeniu** historia aplikacji (z Androida) i dane z zegarka (z Gadgetbridge) są dociągane
+   także za czas wyłączenia. Ekranu, dźwięku i kamery nie da się uzupełnić wstecz.
 7. **Zmiany zachowania na trzech poziomach:**
    - pamięć i profil: zmienia sam, z dziennikiem zmian;
    - reguły, progi i prompty: proponuje, użytkownik zatwierdza;

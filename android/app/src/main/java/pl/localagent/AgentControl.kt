@@ -26,9 +26,18 @@ object AgentControl {
         AgentTileService.refresh(ctx)
     }
 
+    /**
+     * Wyłączenie zatrzymuje wszystko, co obserwuje: usługę (mikrofon, kamera, zbieranie co minutę),
+     * odczyt ekranu (sprawdza [isEnabled]), popupy i model w pamięci. Czat zostaje dostępny.
+     * Po ponownym włączeniu historia aplikacji i dane z zegarka są dociągane także za czas wyłączenia.
+     */
     fun stop(ctx: Context) {
         prefs(ctx).edit().putBoolean("enabled", false).apply()
         ctx.stopService(Intent(ctx, AgentService::class.java))
+        ScreenContext.clear()
+        MeetingWatcher.reset()
+        Notifier.clearNudges(ctx)
+        Thread { Llm.unload() }.start() // poza wątkiem UI: czeka, aż skończy się ewentualna odpowiedź
         AgentTileService.refresh(ctx)
     }
 }

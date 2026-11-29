@@ -116,6 +116,13 @@ object Notifier {
         AgentDb.get(ctx).log("notify", "shown", text)
     }
 
+    /** Agent wyłączony: znikają jego popupy i wstrzymane wiadomości (wszystkie zostają w czacie). */
+    fun clearNudges(ctx: Context) {
+        AgentControl.prefs(ctx).edit().remove(HELD).apply()
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        nm.activeNotifications.filter { it.notification.channelId == CH_NUDGE }.forEach { nm.cancel(it.id) }
+    }
+
     fun cancel(ctx: Context, id: Int) =
         ctx.getSystemService(NotificationManager::class.java).cancel(id)
 

@@ -19,6 +19,9 @@ object MeetingWatcher {
     @Volatile var active = false
         private set
 
+    /** Agent wyłączony: nie ma rozmowy w toku (stan liczy się na nowo po włączeniu). */
+    fun reset() { active = false }
+
     /** Wywoływane co minutę z usługi agenta (wątek agenta). */
     fun tick(ctx: Context, db: AgentDb) {
         val now = System.currentTimeMillis()
