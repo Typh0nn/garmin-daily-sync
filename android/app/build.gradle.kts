@@ -52,5 +52,9 @@ dependencies {
     // Klasyfikacja dźwięku otoczenia (YAMNet) na urządzeniu.
     implementation("com.google.mediapipe:tasks-audio:1.2.3")
 
+    // Gemma 4 na urządzeniu (LiteRT-LM) + biblioteka NPU dla Google Tensor (Pixel 10: TPU).
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.20.0")
+    implementation("com.google.ai.edge.litert:litert-npu-runtime-google-tensor:2.4.1")
+
     testImplementation("junit:junit:4.13.2")
 }

@@ -22,6 +22,8 @@ class MainActivity : Activity() {
 
     private lateinit var content: LinearLayout
     private var importResult: String? = null
+    private var llmStatus: String? = null
+    @Volatile private var lastLlmUi = 0L
     private val hm = SimpleDateFormat("HH:mm", Locale.getDefault())
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -101,6 +103,7 @@ class MainActivity : Activity() {
         watchSection()
         ambientSection()
         screenSection()
+        modelSection()
 
         header("Test")
         button("Wyślij testowy popup") {
@@ -133,6 +136,72 @@ class MainActivity : Activity() {
             Gadgetbridge.setExportUri(this, uri)
             render()
         }
+        if (requestCode == PICK_MODEL && resultCode == RESULT_OK && uri != null) {
+            showLlm("Kopiuję model do Agenta…")
+            Thread {
+                try {
+                    Llm.importModel(this, uri) { copied, total ->
+                        showLlm("Kopiuję model: ${copied shr 20} / ${if (total > 0) total shr 20 else "?"} MB")
+                    }
+                    showLlm("Model gotowy. Stuknij „Test modelu”. Pobrany plik możesz teraz usunąć z Pobranych.")
+                } catch (e: Exception) {
+                    showLlm("Błąd kopiowania: ${e.message}")
+                }
+            }.start()
+        }
+    }
+
+    private fun modelSection() {
+        header("Model (Gemma 4 na telefonie)")
+        val name = Llm.modelName(this)
+        if (name == null) {
+            text(
+                "Brak modelu. Pobierz w przeglądarce z Hugging Face plik " +
+                    "gemma-4-E2B-it_Google_Tensor_G5.litertlm (TPU, ok. 3,1 GB; może wymagać zalogowania i akceptacji licencji), " +
+                    "potem wskaż go tutaj."
+            )
+            button("Otwórz stronę modelu") {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(MODEL_PAGE)))
+            }
+            button("Wskaż pobrany plik modelu") {
+                @Suppress("DEPRECATION")
+                startActivityForResult(
+                    Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),
+                    PICK_MODEL
+                )
+            }
+        } else {
+            text("Model: $name (${Llm.modelFile(this).length() shr 20} MB)" + (Llm.backend?.let { ", działa na: $it" } ?: ""))
+            button("Test modelu (prędkość, po polsku)") { testModel() }
+            button("Usuń model z Agenta") { Llm.deleteModel(this); llmStatus = null; render() }
+        }
+        llmStatus?.let { text(it) }
+    }
+
+    private fun testModel() {
+        showLlm("Ładuję model (pierwszy raz do ~30 s)…")
+        Thread {
+            try {
+                val t0 = System.currentTimeMillis()
+                val backend = Llm.ensureLoaded(this)
+                val loadS = (System.currentTimeMillis() - t0) / 1000.0
+                val r = Llm.ask(this, TEST_PROMPT) { partial -> showLlm("[$backend] $partial", throttle = true) }
+                showLlm(
+                    "Działa na: $backend · ładowanie %.1f s · pierwszy token %d ms · ~%.1f tok/s\n\n%s"
+                        .format(loadS, r.ttftMs, r.tokensPerSec, r.text)
+                )
+            } catch (t: Throwable) {
+                showLlm("Błąd modelu: ${t.message}")
+            }
+        }.start()
+    }
+
+    /** Aktualizacja statusu modelu z dowolnego wątku; przy strumieniowaniu najwyżej co 300 ms. */
+    private fun showLlm(text: String, throttle: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (throttle && now - lastLlmUi < 300) return
+        lastLlmUi = now
+        runOnUiThread { llmStatus = text; render() }
     }
 
     private fun watchSection() {
@@ -318,5 +387,8 @@ class MainActivity : Activity() {
 
     private companion object {
         const val PICK_GB_EXPORT = 10
+        const val PICK_MODEL = 11
+        const val MODEL_PAGE = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/tree/main"
+        const val TEST_PROMPT = "Odpowiedz po polsku w 2–3 zdaniach: dlaczego regularny sen jest ważny?"
     }
 }
