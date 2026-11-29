@@ -60,12 +60,18 @@ object DayContext {
             val avg = today.filter { it.kind == "stress" }.mapNotNull { it.data.toDoubleOrNull() }.average()
             parts += "stres ${s.data} (${hm.format(Date(s.ts))}" + (if (!avg.isNaN()) ", średnio dziś ${avg.toInt()})" else ")")
         }
-        last("body_battery")?.let { parts += "Body Battery ${it.data} (${hm.format(Date(it.ts))})" }
+        last("body_battery")?.let { bb ->
+            val values = today.filter { it.kind == "body_battery" }.mapNotNull { it.data.toIntOrNull() }
+            parts += "Body Battery ${bb.data} (${hm.format(Date(bb.ts))}" +
+                (if (values.isNotEmpty()) ", dziś min ${values.min()} / maks ${values.max()})" else ")")
+        }
         last("hr")?.let { parts += "tętno ${it.data}" }
         today.filter { it.kind == "steps" }.sumOf { it.data.toLongOrNull() ?: 0L }.takeIf { it > 0 }?.let { parts += "kroki dziś $it" }
         last("sleep_score")?.let { parts += "wynik snu ${it.data}" }
         last("rhr")?.let { parts += "tętno spoczynkowe ${it.data}" }
         if (parts.isNotEmpty()) out.appendLine("Zegarek: " + parts.joinToString(", "))
+        StressSummary.describe(today.filter { it.kind == "stress" }.mapNotNull { e -> e.data.toIntOrNull()?.let { e.ts to it } })
+            ?.let { out.appendLine("Stres dziś: $it") }
 
         val audio = db.since("audio", day).filter { it.kind == "state" }
         audio.lastOrNull()?.let { out.appendLine("Otoczenie teraz: ${it.data} (od ${hm.format(Date(it.ts))})") }
