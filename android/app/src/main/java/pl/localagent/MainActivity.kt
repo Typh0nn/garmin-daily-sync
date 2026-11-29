@@ -27,6 +27,7 @@ class MainActivity : Activity() {
     private var llmStatus: String? = null
     private var profileStatus: String? = null
     private var placeStatus: String? = null
+    private var cameraStatus: String? = null
     @Volatile private var lastLlmUi = 0L
     private val hm = SimpleDateFormat("HH:mm", Locale.getDefault())
 
@@ -111,6 +112,7 @@ class MainActivity : Activity() {
         ambientSection()
         meetingSection()
         screenSection()
+        cameraSection()
         modelSection()
 
         header("Test")
@@ -405,6 +407,31 @@ class MainActivity : Activity() {
                 MeetingWatcher.processNow(this, last.copy(end = minOf(last.end, now), ongoing = false))
             }
         }
+    }
+
+    private fun cameraSection() {
+        header("Kamera (opis zamiast zdjęcia)")
+        if (!CameraSense.hasPermission(this)) {
+            text("Po odblokowaniu telefonu (najwyżej co 10 min) jedno zdjęcie przednim aparatem → Gemma opisuje je jednym zdaniem; zdjęcie nie jest zapisywane.")
+            button("✗ Aparat — nadaj") { requestPermissions(arrayOf(Manifest.permission.CAMERA), 6) }
+            return
+        }
+        val on = CameraSense.isEnabled(this)
+        button(if (on) "Wyłącz kamerę" else "Włącz kamerę") {
+            CameraSense.setEnabled(this, !on)
+            if (AgentControl.isEnabled(this)) AgentControl.start(this) // dołożenie/zdjęcie typu „camera” z pierwszego planu
+            render()
+        }
+        Llm.visionError?.let { text("Uwaga: ${it.take(300)}") }
+        AgentDb.get(this).since("camera", startOfToday()).filter { it.kind == "summary" }.takeLast(4)
+            .forEach { text("${hm.format(Date(it.ts))} ${it.data}") }
+        if (on) button("Zrób próbne zdjęcie i opisz") {
+            cameraStatus = "Robię zdjęcie i opisuję (do ~20 s przy pierwszym razie)…"
+            render()
+            val h = android.os.Handler(mainLooper)
+            CameraSense.shootAndDescribe(this, h) { r -> runOnUiThread { cameraStatus = r; render() } }
+        }
+        cameraStatus?.let { text(it) }
     }
 
     private fun screenSection() {

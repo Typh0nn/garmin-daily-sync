@@ -148,6 +148,18 @@ czatem albo rozmową głosową.
   - ostatnie 8 wiadomości jako historia.
 - **Pamięć modelu:** zwalniany po 10 min bezczynności, ponowne ładowanie trwa ~2 s.
 
+## Kamera (Etap 4a)
+
+- **Kiedy:** po odblokowaniu telefonu (`ACTION_USER_PRESENT`) + 3 s, najwyżej co 10 min, jedno zdjęcie przednim aparatem.
+  Camera2, JPEG ~640×480, 6 klatek na ustawienie ekspozycji, tylko w pamięci.
+- **Opis:** Gemma z modułem obrazu (`visionBackend`: TPU → GPU → CPU) pisze jedno zdanie: miejsce, światło, czynność.
+  Bez opisu wyglądu osób. **Zdjęcie nie jest zapisywane**, tylko opis (`camera/summary`).
+- **Gdy model nie obsługuje obrazu:** `Llm.visionError` widoczny w sekcji „Kamera”; czat działa dalej bez obrazu.
+- **Włączanie:** domyślnie wyłączona — przełącznik + uprawnienie aparatu.
+  Typ usługi `camera` nadawany tylko z pierwszego planu, jak mikrofon. Nie działa w trybie oszczędzania energii.
+- **Czat** dostaje 4 ostatnie opisy z kamery.
+- **Następny krok:** zdjęcia z kontekstu dźwięku, gdy telefon leży ekranem do góry (czujniki).
+
 ## Rozmowa głosowa na żywo (Etap 3e)
 
 - **Start:** przycisk 🎤 w czacie (⏹ kończy).

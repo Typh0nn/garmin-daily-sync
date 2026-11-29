@@ -6,6 +6,7 @@ import android.provider.OpenableColumns
 import android.os.Handler
 import android.os.Looper
 import com.google.ai.edge.litertlm.Backend
+import com.google.ai.edge.litertlm.Content
 import com.google.ai.edge.litertlm.Contents
 import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
@@ -67,34 +68,76 @@ object Llm {
         AgentControl.prefs(ctx).edit().remove(KEY_NAME).apply()
     }
 
+    /** Moduł obrazu: włączony, gdy kamera jest włączona; null = jeszcze nie sprawdzono. */
+    @Volatile var visionError: String? = null
+        private set
+    private var withVision = false
+
     /** Ładuje model (kilka–kilkanaście sekund). Zwraca nazwę użytego backendu. */
     @Synchronized
     fun ensureLoaded(ctx: Context): String {
-        engine?.let { return backend!! }
+        val wantVision = CameraSense.isEnabled(ctx) && visionError == null
+        engine?.let { if (withVision || !wantVision) return backend!! else unload() }
         val path = modelFile(ctx).path
+        val npu = { Backend.NPU(nativeLibraryDir = ctx.applicationInfo.nativeLibraryDir) }
         // Plik skompilowany pod Google Tensor działa tylko na TPU; plik ogólny: GPU, potem CPU.
         val candidates = if (modelName(ctx)?.contains("Tensor", ignoreCase = true) == true) {
-            listOf("TPU (NPU)" to Backend.NPU(nativeLibraryDir = ctx.applicationInfo.nativeLibraryDir))
+            listOf("TPU (NPU)" to npu())
         } else {
             listOf("GPU" to Backend.GPU(), "CPU" to Backend.CPU())
         }
         val errors = StringBuilder()
         for ((label, b) in candidates) {
+            // Najpierw z modułem obrazu (dla kamery), w razie porażki bez niego — czat ma działać zawsze.
+            val visionOptions = if (wantVision) listOf("TPU" to npu(), "GPU" to Backend.GPU(), "CPU" to Backend.CPU()) else emptyList()
+            for ((vLabel, vb) in visionOptions) {
+                try {
+                    val e = Engine(EngineConfig(modelPath = path, backend = b, visionBackend = vb, cacheDir = ctx.cacheDir.path))
+                    e.initialize()
+                    return loaded(ctx, e, "$label, obraz: $vLabel", vision = true)
+                } catch (t: Throwable) {
+                    errors.append("$label + obraz $vLabel: ${chain(t).take(500)}\n")
+                }
+            }
             try {
                 val e = Engine(EngineConfig(modelPath = path, backend = b, cacheDir = ctx.cacheDir.path))
                 e.initialize()
-                engine = e
-                backend = label
-                AgentDb.get(ctx).log("llm", "loaded", label)
-                return label
+                if (wantVision) {
+                    visionError = "Model nie obsługuje obrazu na tym telefonie:\n$errors"
+                    AgentDb.get(ctx).log("error", "llm_vision", errors.toString())
+                }
+                return loaded(ctx, e, label, vision = false)
             } catch (t: Throwable) {
                 // Pełny łańcuch przyczyn: pierwsza linia komunikatu bywa ogólna, sedno jest głębiej.
-                val chain = generateSequence(t) { it.cause }.joinToString(" ← ") { it.message.orEmpty() }
-                errors.append("$label: ${chain.take(1500)}\n")
+                errors.append("$label: ${chain(t).take(1500)}\n")
             }
         }
         AgentDb.get(ctx).log("error", "llm_load", errors.toString())
         error("Nie udało się załadować modelu:\n$errors")
+    }
+
+    private fun loaded(ctx: Context, e: Engine, label: String, vision: Boolean): String {
+        engine = e
+        backend = label
+        withVision = vision
+        AgentDb.get(ctx).log("llm", "loaded", label)
+        return label
+    }
+
+    private fun chain(t: Throwable) = generateSequence(t) { it.cause }.joinToString(" ← ") { it.message.orEmpty() }
+
+    /** Opis zdjęcia (JPEG w pamięci) jednym zdaniem; wymaga modułu obrazu. */
+    @Synchronized
+    fun describeImage(ctx: Context, jpeg: ByteArray, prompt: String): String {
+        ensureLoaded(ctx)
+        idle.removeCallbacksAndMessages(null)
+        if (!withVision) error(visionError ?: "Moduł obrazu jest wyłączony")
+        val eng = engine ?: error("Model nie jest załadowany")
+        val text = eng.createConversation().use { c ->
+            c.sendMessage(Contents.of(Content.ImageBytes(jpeg), Content.Text(prompt))).toString()
+        }
+        idle.postDelayed({ unload() }, 10 * 60_000L)
+        return text
     }
 
     @Synchronized

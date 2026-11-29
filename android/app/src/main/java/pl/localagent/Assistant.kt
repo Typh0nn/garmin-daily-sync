@@ -98,6 +98,10 @@ object DayContext {
             })
         }
 
+        db.since("camera", day).filter { it.kind == "summary" }.takeLast(4).takeIf { it.isNotEmpty() }?.let { c ->
+            out.appendLine("Kamera (opisy zdjęć, zdjęć nie zapisujemy): " + c.joinToString("; ") { "${hm.format(Date(it.ts))} ${it.data}" })
+        }
+
         val scrolls = HashMap<String, Int>()
         db.since("screen", day).filter { it.kind == "scroll" }.forEach {
             val p = it.data.split('|')

@@ -23,8 +23,11 @@ class AgentService : Service() {
     private lateinit var handler: Handler
     private lateinit var db: AgentDb
     private var ambient: AmbientListener? = null
-    private var micType = false
-    @Volatile private var ambientPaused = false // na czas rozmowy głosowej z agentem // usługa ma typ „microphone” (nadawany tylko z pierwszego planu)
+    // Typy usługi pierwszoplanowej (mikrofon, kamera) Android nadaje tylko przy starcie z pierwszego planu.
+    private var fgTypes = 0
+    private val micType get() = fgTypes and ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE != 0
+    private val cameraType get() = fgTypes and ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA != 0
+    @Volatile private var ambientPaused = false // na czas rozmowy głosowej z agentem
 
     private val tick = object : Runnable {
         override fun run() {
@@ -40,6 +43,7 @@ class AgentService : Service() {
                     db.log("system", "power_save", powerSave().toString())
                     handler.post { updateMic() }
                 }
+                Intent.ACTION_USER_PRESENT -> if (cameraType) CameraSense.onUnlock(ctx, handler)
                 NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED -> {
                     val quiet = Notifier.isQuiet(ctx)
                     db.log("system", "quiet", quiet.toString())
@@ -70,7 +74,7 @@ class AgentService : Service() {
     override fun onCreate() {
         super.onCreate()
         db = AgentDb.get(this)
-        if (!startInForeground()) {
+        if (!applyForeground("Uruchamiam…")) {
             Notifier.stopped(this)
             AgentControl.prefs(this).edit().putBoolean("enabled", false).apply()
             stopSelf()
@@ -84,6 +88,7 @@ class AgentService : Service() {
             IntentFilter().apply {
                 addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
                 addAction(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED)
+                addAction(Intent.ACTION_USER_PRESENT)
             },
             Context.RECEIVER_NOT_EXPORTED
         )
@@ -102,34 +107,32 @@ class AgentService : Service() {
         handler.post(tick)
     }
 
+    /** Typy, których agent potrzebuje: zawsze specialUse, plus mikrofon i kamera, jeśli włączone i dozwolone. */
+    private fun wantedTypes(): Int {
+        var t = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+        if (AgentControl.micEnabled(this) && AmbientListener.hasPermission(this)) t = t or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        if (CameraSense.isEnabled(this)) t = t or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
+        return t
+    }
+
     /**
-     * Mikrofon wymaga uruchomienia z pierwszego planu. Gdy to niemożliwe (np. restart przez system),
-     * agent działa dalej bez mikrofonu, dopóki użytkownik nie otworzy aplikacji.
+     * Mikrofon i kamera wymagają uruchomienia z pierwszego planu. Gdy to niemożliwe (np. restart przez system),
+     * agent działa dalej z mniejszym zestawem, dopóki użytkownik nie otworzy aplikacji.
      */
-    private fun startInForeground(): Boolean {
-        val wantMic = AgentControl.micEnabled(this) && AmbientListener.hasPermission(this)
-        if (wantMic) {
+    private fun applyForeground(text: String): Boolean {
+        val wanted = wantedTypes()
+        val attempts = listOf(wanted, wanted and ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA.inv(),
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE).distinct()
+        for (types in attempts) {
             try {
-                startForeground(
-                    Notifier.ID_STATUS, Notifier.status(this, "Uruchamiam…"),
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-                )
-                micType = true
+                startForeground(Notifier.ID_STATUS, Notifier.status(this, text), types)
+                fgTypes = types
                 return true
             } catch (e: Exception) {
-                db.log("error", "mic_foreground", e.toString())
+                db.log("error", "foreground", "$types: $e")
             }
         }
-        return try {
-            startForeground(
-                Notifier.ID_STATUS, Notifier.status(this, "Uruchamiam…"),
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-            )
-            true
-        } catch (e: Exception) {
-            db.log("error", "start_foreground", e.toString())
-            false
-        }
+        return false
     }
 
     /** Włącza/wyłącza nasłuch zależnie od trybu oszczędzania energii i aktualizuje status. */
@@ -150,20 +153,10 @@ class AgentService : Service() {
         getSystemService(NotificationManager::class.java).notify(Notifier.ID_STATUS, Notifier.status(this, detail))
     }
 
-    /** Ponowny start z otwartej aplikacji: okazja, by dołożyć mikrofon, jeśli wcześniej się nie dało. */
+    /** Ponowny start z otwartej aplikacji: okazja, by dołożyć mikrofon/kamerę albo je zdjąć po zmianie ustawień. */
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (::handler.isInitialized && !micType &&
-            AgentControl.micEnabled(this) && AmbientListener.hasPermission(this)
-        ) {
-            try {
-                startForeground(
-                    Notifier.ID_STATUS, Notifier.status(this, "Wznawiam mikrofon…"),
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-                )
-                micType = true
-            } catch (e: Exception) {
-                db.log("error", "mic_foreground", e.toString())
-            }
+        if (::handler.isInitialized && wantedTypes() != fgTypes) {
+            applyForeground("Aktualizuję…")
             handler.post { updateMic() }
         }
         return START_STICKY
