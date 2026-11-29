@@ -102,6 +102,10 @@ czatem albo rozmową głosową.
   - w bazie tylko minutowe liczniki przewijania per aplikacja (`screen/scroll`);
   - tekst ekranu (do 2000 znaków, ostatnia aplikacja) wyłącznie w pamięci (`ScreenContext`), na potrzeby Etapu 3.
 - **Ryzyko:** aplikacje bankowe mogą reagować na samo włączenie usługi ułatwień dostępu.
+- **BLOKER (2026-11-29):** Play Protect („rozszerzona ochrona przed oszustwami”) blokuje instalację z przeglądarki,
+  komunikatora lub menedżera plików aplikacji z usługą ułatwień dostępu (także z dostępem do powiadomień lub SMS).
+  Od wersji 12 usługa `ScreenReader` jest wyjęta z manifestu głównej aplikacji (kod zostaje).
+  Odczyt ekranu trafi do osobnego modułu instalowanego przez ADB/Shizuku albo zostanie pominięty (decyzja użytkownika).
 
 ## Notatki techniczne: baza Gadgetbridge (schemat 163)
 

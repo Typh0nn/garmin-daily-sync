@@ -249,15 +249,9 @@ class MainActivity : Activity() {
 
     private fun screenSection() {
         header("Ekran (odczyt treści)")
-        if (!ScreenReader.isEnabled(this)) {
-            text(
-                "Wyłączony. Ustawienia → Ułatwienia dostępu → Pobrane aplikacje → „Agent: odczyt ekranu” → włącz. " +
-                    "Bank i menedżer haseł są pomijane."
-            )
-            button("Otwórz ułatwienia dostępu") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-        } else {
-            text("Włączony. Tekst zostaje tylko w pamięci; zapisywane jest samo przewijanie.")
-        }
+        // Usługa ułatwień dostępu blokuje instalację z przeglądarki (Play Protect, ochrona przed oszustwami),
+        // więc odczyt ekranu trafi do osobnego modułu instalowanego inaczej (docs/agent-plan.md).
+        text("Odczyt ekranu będzie osobnym modułem. Na razie agent zna tylko aplikację i czas jej użycia.")
 
         // Przewijanie dziś (podstawa do wykrywania doomscrollingu).
         val scrolls = HashMap<String, Int>()
