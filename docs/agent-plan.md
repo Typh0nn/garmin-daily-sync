@@ -105,19 +105,13 @@ czatem albo rozmową głosową.
 - **BLOKER (2026-11-29):** Play Protect („rozszerzona ochrona przed oszustwami”) blokuje instalację z przeglądarki,
   komunikatora lub menedżera plików aplikacji z usługą ułatwień dostępu (także z dostępem do powiadomień lub SMS).
   Wyłączenie Play Protect jest u użytkownika niemożliwe, komputera brak.
-- **Rozwiązanie:** odczyt ekranu żyje w osobnym APK **„Agent Ekran”** (`android/screen`, pakiet `pl.localagent.screen`).
-  Główny Agent nie ma ułatwień dostępu i instaluje się z linku normalnie.
-  - **Instalacja modułu:** przez Obtainium.
-    Repozytorium `https://github.com/Typh0nn/garmin-daily-sync`, filtr APK (regex) `agent-screen`.
-    Jeśli Play Protect zablokuje i tę instalację, w Obtainium włącz instalację przez Shizuku
-    (Shizuku ze Sklepu Play, uruchamiane przez debugowanie bezprzewodowe na telefonie).
-  - **Komunikacja moduł ↔ Agent:** tylko z uprawnieniem `pl.localagent.permission.INTERNAL` (signature, ten sam klucz).
-    - Moduł → Agent: broadcast `SCREEN_SCROLLS` co minutę.
-    - Agent → moduł: `ScreenProvider` (`/context`: tekst w pamięci; `/blocklist`) oraz broadcast `BLOCK_TOGGLE`.
-- **Wydania:** każdy build tworzy wydanie `v0.1.N` z `agent.apk` i `agent-screen.apk`; trzymamy 5 ostatnich.
-  Stałe linki:
-  - `https://github.com/Typh0nn/garmin-daily-sync/releases/latest/download/agent.apk`
-  - `https://github.com/Typh0nn/garmin-daily-sync/releases/latest/download/agent-screen.apk`
+- **Rozwiązanie (2026-11-29):** instalacja przez **Obtainium** nie jest blokowana. Test zrobiony na osobnym module „Agent Ekran” w wersji 0.1.13.
+  Dlatego Agent jest **jedną aplikacją** z odczytem ekranu, instalowaną i aktualizowaną **wyłącznie przez Obtainium**:
+  - repozytorium: `https://github.com/Typh0nn/garmin-daily-sync`;
+  - z przeglądarki ta wersja się już nie zainstaluje.
+- **Wydania:** każdy build tworzy wydanie `v0.1.N` z `agent.apk` (versionName `0.1.N`, po nim Obtainium wykrywa aktualizacje).
+  Trzymamy 5 ostatnich wydań.
+- **Zapas, gdyby Obtainium zostało zablokowane:** instalacja przez Shizuku (debugowanie bezprzewodowe, bez komputera).
 
 ## Notatki techniczne: baza Gadgetbridge (schemat 163)
 

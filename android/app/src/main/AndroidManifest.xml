@@ -7,12 +7,6 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Wymiana danych z modułem „Agent Ekran” (ten sam klucz podpisu). -->
-    <permission
-        android:name="pl.localagent.permission.INTERNAL"
-        android:label="Agent: komunikacja wewnętrzna"
-        android:protectionLevel="signature" />
-    <uses-permission android:name="pl.localagent.permission.INTERNAL" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission
@@ -67,14 +61,20 @@
             </intent-filter>
         </service>
 
-        <receiver
-            android:name=".ScreenStatsReceiver"
-            android:exported="true"
-            android:permission="pl.localagent.permission.INTERNAL">
+        <!-- Odczyt ekranu: przez tę usługę Play Protect blokuje instalację z przeglądarki,
+             dlatego Agent jest instalowany i aktualizowany przez Obtainium. -->
+        <service
+            android:name=".ScreenReader"
+            android:exported="false"
+            android:label="Agent: odczyt ekranu"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
-                <action android:name="pl.localagent.action.SCREEN_SCROLLS" />
+                <action android:name="android.accessibilityservice.AccessibilityService" />
             </intent-filter>
-        </receiver>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/screen_reader" />
+        </service>
 
         <receiver
             android:name=".ActionReceiver"
