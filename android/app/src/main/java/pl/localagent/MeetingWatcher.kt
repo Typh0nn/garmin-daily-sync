@@ -93,6 +93,11 @@ object MeetingWatcher {
             } else {
                 appendLine("Stres w trakcie: średnio ${stats.avg}, szczyt ${stats.max}, wysoki (≥76) przez ${stats.highMinutes} min.")
             }
+            val shares = AgentDb.get(ctx).since("voice", ep.start - 60_000L)
+                .filter { it.kind == "share" && it.ts <= ep.end }.map { it.data.split('|').map(String::toInt) }
+            val mine = shares.sumOf { it[0] }
+            val total = shares.sumOf { it[0] + it[1] }
+            if (total >= 3) appendLine("Twój udział w mówieniu: ok. ${100 * mine / total}% (szacunek z rozpoznawania głosu).")
             appendLine("Twoja norma (średni stres z 7 dni): ${baseline ?: "jeszcze za mało danych"}")
             next?.let {
                 appendLine("Następny punkt w kalendarzu: „${it.title}” za ${(it.begin - System.currentTimeMillis()) / 60_000} min.")

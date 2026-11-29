@@ -48,6 +48,14 @@ jobs:
             echo "::warning::Brak sekretu AGENT_DEBUG_KEYSTORE_B64 — APK nie zostanie opublikowany."
           fi
 
+      # Model rozpoznawania mówcy: WeSpeaker ResNet34 (CC BY 4.0), konwersja LiteRT z Hugging Face,
+      # przypięty do commitu i sprawdzany sumą SHA-256 (inny plik = przerwany build).
+      - name: Speaker model (WeSpeaker ResNet34, CC BY 4.0)
+        run: |
+          curl -fsSL -o app/src/main/assets/speaker.tflite \
+            https://huggingface.co/Fertroll10/cyanbridge-models/resolve/fb76d9fdb058db0633794c25ab240112d2fb8456/wespeaker_resnet34_lm_2s_int8w.tflite
+          echo "56afd34101f2ffd9f6b016daaf6b8538576712edf2ba78ff096e18a7c1b4c53a  app/src/main/assets/speaker.tflite" | sha256sum -c -
+
       - name: Test + build debug APK
         run: ./gradlew --no-daemon testDebugUnitTest assembleDebug -PversionCode=${{ github.run_number }}
 

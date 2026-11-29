@@ -25,6 +25,13 @@ class AmbientListener(private val ctx: Context, private val handler: Handler, pr
     private var record: AudioRecord? = null
     private var audio: AudioData? = null
     private val recent = ArrayDeque<String>()
+    // Ostatnie 2 s dźwięku (tylko w pamięci): YAMNet bierze końcówkę, rozpoznawanie mówcy całość.
+    private val window = FloatArray(SpeakerId.WINDOW)
+    private val chunk = FloatArray(SpeakerId.WINDOW)
+    private var speakerTick = 0
+    private var mine = 0
+    private var others = 0
+    private var minuteStart = System.currentTimeMillis()
     var state: String? = null
         private set
     var stateSince: Long = 0
@@ -53,7 +60,7 @@ class AmbientListener(private val ctx: Context, private val handler: Handler, pr
                 .setScoreThreshold(0.2f)
                 .build()
         )
-        val rec = c.createAudioRecord(1, SAMPLE_RATE, SAMPLES)
+        val rec = c.createAudioRecord(1, SAMPLE_RATE, SpeakerId.WINDOW) // bufor 2 s: odczyt co 1 s bez gubienia próbek
         rec.startRecording()
         classifier = c
         record = rec
@@ -85,7 +92,8 @@ class AmbientListener(private val ctx: Context, private val handler: Handler, pr
             inCall() -> "telefon"
             rec.activeRecordingConfiguration?.isClientSilenced == true -> "mikrofon zajęty"
             else -> {
-                data.load(rec)
+                readInto(rec)
+                data.load(window, SpeakerId.WINDOW - SAMPLES, SAMPLES)
                 val categories = classifier?.classify(data)
                     ?.classificationResults()?.firstOrNull()
                     ?.classifications()?.firstOrNull()
@@ -93,6 +101,8 @@ class AmbientListener(private val ctx: Context, private val handler: Handler, pr
                 toLabel(categories.map { it.categoryName() })
             }
         }
+        if (label == "rozmowa") checkSpeaker()
+        flushShare()
         recent.addLast(label)
         if (recent.size > 4) recent.removeFirst()
         val winner = recent.groupingBy { it }.eachCount().maxByOrNull { it.value }
@@ -101,6 +111,38 @@ class AmbientListener(private val ctx: Context, private val handler: Handler, pr
             stateSince = System.currentTimeMillis()
             db.log("audio", "state", winner.key)
         }
+    }
+
+    /** Dokłada świeże próbki na koniec 2-sekundowego okna (odczyt bez blokowania). */
+    private fun readInto(rec: AudioRecord) {
+        val n = rec.read(chunk, 0, chunk.size, AudioRecord.READ_NON_BLOCKING)
+        if (n <= 0) return
+        System.arraycopy(window, n, window, 0, window.size - n)
+        System.arraycopy(chunk, 0, window, window.size - n, n)
+    }
+
+    /** Co ~4 s rozmowy: czy mówisz Ty (gdy jest wzorzec głosu). Liczymy tylko okna, nie zapisujemy dźwięku. */
+    private fun checkSpeaker() {
+        if (++speakerTick % 4 != 0) return
+        try {
+            when (SpeakerId.isUser(ctx, window.copyOf())) {
+                true -> mine++
+                false -> others++
+                null -> Unit
+            }
+        } catch (e: Exception) {
+            db.log("error", "speaker", e.toString())
+        }
+    }
+
+    /** Raz na minutę: udział Twojego głosu w rozmowie (voice/share = „Ty|inni”, w oknach po ~4 s). */
+    private fun flushShare() {
+        val now = System.currentTimeMillis()
+        if (now - minuteStart < 60_000) return
+        if (mine + others > 0) db.log("voice", "share", "$mine|$others", ts = minuteStart)
+        mine = 0
+        others = 0
+        minuteStart = now
     }
 
     private fun inCall(): Boolean {

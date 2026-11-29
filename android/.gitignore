@@ -3,3 +3,5 @@ build/
 local.properties
 *.keystore
 *.jks
+# Model rozpoznawania mówcy: pobierany w CI (SHA-256), nie trzymamy go w repo.
+app/src/main/assets/speaker.tflite

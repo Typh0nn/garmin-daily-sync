@@ -61,6 +61,8 @@ dependencies {
     // Gemma 4 na urządzeniu (LiteRT-LM) + biblioteka NPU dla Google Tensor (Pixel 10: TPU).
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.20.0")
     implementation("com.google.ai.edge.litert:litert-npu-runtime-google-tensor:2.4.1")
+    // Interpreter LiteRT dla modelu rozpoznawania mówcy (WeSpeaker; plik pobierany w CI).
+    implementation("com.google.ai.edge.litert:litert:2.4.0")
 
     testImplementation("junit:junit:4.13.2")
 }

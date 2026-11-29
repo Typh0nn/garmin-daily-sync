@@ -148,6 +148,24 @@ czatem albo rozmową głosową.
   - ostatnie 8 wiadomości jako historia.
 - **Pamięć modelu:** zwalniany po 10 min bezczynności, ponowne ładowanie trwa ~2 s.
 
+## Twój głos — kto mówi (Etap 4c)
+
+- **Model:** WeSpeaker ResNet34-LM (CC BY 4.0), konwersja LiteRT z `huggingface.co/Fertroll10/cyanbridge-models`.
+  Plik `wespeaker_resnet34_lm_2s_int8w.tflite`, 11,6 MB.
+  - Pobierany w CI, przypięty do commitu `fb76d9f…`.
+  - SHA-256 `56afd341…c4c53a`; inny plik przerywa build.
+  - Wejście: 2 s, 16 kHz, float; wyjście: wektor mówcy.
+  - Repozytorium konwersji jest świeże (2026-11-19, społeczność) — przypięcie chroni przed podmianą.
+- **Nauka (`SpeakerId.enroll`):** 45 s czytania podanego tekstu.
+  - Okna 2 s z mową → wektory → średni wzorzec.
+  - Próg = średnie podobieństwo − 2 odchylenia, w granicach 0,35–0,75.
+  - Zapis: tylko wektor i próg (prefs); nagranie zostaje w pamięci i znika.
+- **W rozmowach:** `AmbientListener` trzyma ostatnie 2 s w pamięci.
+  - Przy etykiecie „rozmowa” co ~4 s sprawdza mówcę.
+  - Co minutę zapisuje `voice/share` = „Ty|inni” (liczby okien).
+- **Spotkania:** wiadomość po rozmowie zawiera „Twój udział w mówieniu: ok. X%”.
+- **Testy:** czyste funkcje w `VoiceprintMath`, testy w `VoiceprintMathTest`.
+
 ## Historia przeglądania (Etap 4b)
 
 - **Dlaczego własna:** historia Chrome jest niedostępna dla innych aplikacji (Android ≥ 6, brak API Chrome).

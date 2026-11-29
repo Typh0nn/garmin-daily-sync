@@ -28,6 +28,7 @@ class MainActivity : Activity() {
     private var profileStatus: String? = null
     private var placeStatus: String? = null
     private var cameraStatus: String? = null
+    private var voiceStatus: String? = null
     @Volatile private var lastLlmUi = 0L
     private val hm = SimpleDateFormat("HH:mm", Locale.getDefault())
 
@@ -110,6 +111,7 @@ class MainActivity : Activity() {
         profileSection()
         placesSection()
         ambientSection()
+        voiceSection()
         meetingSection()
         screenSection()
         cameraSection()
@@ -384,6 +386,73 @@ class MainActivity : Activity() {
         placeStatus?.let { text(it) }
     }
 
+    private fun voiceSection() {
+        header("Twój głos (kto mówi w rozmowie)")
+        if (!SpeakerId.modelAvailable(this)) {
+            text("Model rozpoznawania mówcy nie jest dołączony do tej wersji.")
+            return
+        }
+        val e = SpeakerId.enrolled(this)
+        text(
+            if (e == null) "Brak wzorca. Przeczytasz na głos tekst przez 45 s w cichym miejscu; zapisujemy tylko liczby (wektor), nie nagranie."
+            else "Wzorzec zapisany (próg %.2f). W rozmowach agent liczy, ile mówisz Ty, a ile inni.".format(e.second)
+        )
+        button(if (e == null) "Nagraj wzorzec głosu (45 s)" else "Nagraj wzorzec ponownie") { recordVoiceprint() }
+        if (e != null) button("Usuń wzorzec głosu") { SpeakerId.clear(this); render() }
+        voiceStatus?.let { text(it) }
+        text("Model: WeSpeaker ResNet34 (CC BY 4.0), konwersja LiteRT: Fertroll10/cyanbridge-models.")
+    }
+
+    private fun recordVoiceprint() {
+        if (!AmbientListener.hasPermission(this)) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 3)
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Przeczytaj na głos (45 s)")
+            .setMessage(ENROLL_TEXT)
+            .setPositiveButton("Start") { _, _ -> startVoiceRecording() }
+            .setNegativeButton("Anuluj", null)
+            .show()
+    }
+
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun startVoiceRecording() {
+        val seconds = 45
+        Thread {
+            AgentService.instance?.setAmbientPaused(true)
+            try {
+                val rate = 16_000
+                val min = android.media.AudioRecord.getMinBufferSize(
+                    rate, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_FLOAT
+                )
+                val rec = android.media.AudioRecord(
+                    android.media.MediaRecorder.AudioSource.MIC, rate,
+                    android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_FLOAT, maxOf(min, rate * 4)
+                )
+                val pcm = FloatArray(rate * seconds)
+                rec.startRecording()
+                var got = 0
+                while (got < pcm.size) {
+                    val n = rec.read(pcm, got, minOf(rate, pcm.size - got), android.media.AudioRecord.READ_BLOCKING)
+                    if (n <= 0) break
+                    got += n
+                    val left = (pcm.size - got) / rate
+                    runOnUiThread { voiceStatus = "🎙 Czytaj tekst… zostało $left s"; render() }
+                }
+                rec.stop(); rec.release()
+                runOnUiThread { voiceStatus = "Liczę wzorzec głosu…"; render() }
+                val msg = SpeakerId.enroll(this, pcm.copyOf(got)) // nagranie znika po tej linii
+                runOnUiThread { voiceStatus = msg; render() }
+            } catch (t: Throwable) {
+                AgentDb.get(this).log("error", "voiceprint", t.toString())
+                runOnUiThread { voiceStatus = "Błąd nagrywania: ${t.message}"; render() }
+            } finally {
+                AgentService.instance?.setAmbientPaused(false)
+            }
+        }.start()
+    }
+
     private fun meetingSection() {
         header("Rozmowy i spotkania dziś")
         val talks = AgentDb.get(this).since("episode", startOfToday()).filter { it.kind == "talk" }
@@ -520,6 +589,14 @@ class MainActivity : Activity() {
         const val PICK_GB_EXPORT = 10
         const val PICK_MODEL = 11
         const val MODEL_PAGE = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/tree/main"
+        const val ENROLL_TEXT = "Dzień dobry. Czytam ten tekst, żeby mój agent nauczył się rozpoznawać mój głos. " +
+            "Mówię spokojnie i wyraźnie, tak jak zwykle rozmawiam przy biurku albo przez telefon. " +
+            "Dzisiaj rano wypiłem kawę, sprawdziłem kalendarz i zaplanowałem kilka spotkań. " +
+            "Po południu chcę znaleźć chwilę na spacer i krótką przerwę od ekranu. " +
+            "Wieczorem przygotuję się do snu trochę wcześniej niż zwykle. " +
+            "Liczę powoli: jeden, dwa, trzy, cztery, pięć, sześć, siedem, osiem, dziewięć, dziesięć. " +
+            "Na koniec kilka zdań o pogodzie: jest chłodno, ale słonecznie, a wiatr jest słaby. " +
+            "Jeśli skończę wcześniej, czytam ten tekst od początku, aż minie czas."
         const val TEST_PROMPT = "Odpowiedz po polsku w 2–3 zdaniach: dlaczego regularny sen jest ważny?"
     }
 }
