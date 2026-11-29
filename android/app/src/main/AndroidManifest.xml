@@ -42,6 +42,12 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".ChatActivity"
+            android:exported="false"
+            android:label="Czat z agentem"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- Niewidoczna aktywność: włącza agenta z kafelka (usługa musi startować z pierwszego planu). -->
         <activity
             android:name=".StartActivity"

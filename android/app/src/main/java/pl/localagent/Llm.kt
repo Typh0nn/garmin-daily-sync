@@ -3,11 +3,16 @@ package pl.localagent
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.os.Handler
+import android.os.Looper
 import com.google.ai.edge.litertlm.Backend
+import com.google.ai.edge.litertlm.Contents
+import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.Message
 import com.google.ai.edge.litertlm.MessageCallback
+import com.google.ai.edge.litertlm.SamplerConfig
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -18,6 +23,7 @@ import java.util.concurrent.TimeUnit
  */
 object Llm {
     private const val KEY_NAME = "model_name"
+    private val idle = Handler(Looper.getMainLooper())
     private var engine: Engine? = null
     var backend: String? = null
         private set
@@ -101,8 +107,33 @@ object Llm {
     class Result(val text: String, val ttftMs: Long, val tokensPerSec: Double, val chunks: Int)
 
     /** Jedna wymiana bez historii; strumieniuje odpowiedź do [onText] i mierzy prędkość. */
-    fun ask(ctx: Context, prompt: String, onText: (String) -> Unit = {}): Result {
+    fun ask(ctx: Context, prompt: String, onText: (String) -> Unit = {}): Result =
+        run(ctx, null, prompt, onText)
+
+    /**
+     * Rozmowa: instrukcja systemowa (rola + kontekst dnia), historia (user/model) i nowa wiadomość.
+     * Historia pochodzi z lokalnej bazy, więc rozmowa przetrwa zwolnienie modelu i restart.
+     */
+    fun chat(
+        ctx: Context,
+        system: String,
+        history: List<Pair<Boolean, String>>, // true = użytkownik
+        message: String,
+        onText: (String) -> Unit = {},
+    ): Result = run(
+        ctx,
+        ConversationConfig(
+            systemInstruction = Contents.of(system),
+            initialMessages = history.map { (user, text) -> if (user) Message.user(text) else Message.model(text) },
+            samplerConfig = SamplerConfig(topK = 40, topP = 0.95, temperature = 0.7),
+        ),
+        message, onText
+    )
+
+    @Synchronized
+    private fun run(ctx: Context, config: ConversationConfig?, prompt: String, onText: (String) -> Unit): Result {
         ensureLoaded(ctx)
+        idle.removeCallbacksAndMessages(null)
         val eng = engine ?: error("Model nie jest załadowany")
         val sb = StringBuilder()
         val done = CountDownLatch(1)
@@ -110,7 +141,7 @@ object Llm {
         var first = 0L
         var chunks = 0
         val start = System.nanoTime()
-        eng.createConversation().use { conversation ->
+        (if (config != null) eng.createConversation(config) else eng.createConversation()).use { conversation ->
             conversation.sendMessageAsync(prompt, object : MessageCallback {
                 override fun onMessage(message: Message) {
                     val piece = message.toString()
@@ -125,6 +156,8 @@ object Llm {
             })
             done.await(5, TimeUnit.MINUTES)
         }
+        // Model zajmuje ~3 GB: zwalniamy go po 10 min bez użycia (ponowne ładowanie ~2 s).
+        idle.postDelayed({ unload() }, 10 * 60_000L)
         error?.let { throw it }
         val end = System.nanoTime()
         val ttft = if (first > 0) (first - start) / 1_000_000 else -1

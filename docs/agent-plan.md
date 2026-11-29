@@ -131,6 +131,23 @@ czatem albo rozmową głosową.
 - **Budowanie lokalne:** proxy kontenera nie oddaje części nowych artefaktów Maven Central (404),
   więc kompiluje CI. Gotowe wydanie powstaje tylko po udanym buildzie i testach.
 
+**Wynik 3a (Pixel 10 Pro, 2026-11-29, wersja 0.1.16):**
+- TPU (NPU), ładowanie 2,2 s, pierwszy token 489 ms, ~19 tok/s, poprawny polski → **zaliczone**.
+- Co trzeba było dodać:
+  - `uses-native-library` dla `libedgetpu_*` (jak w AI Edge Gallery);
+  - `useLegacyPackaging = true`, bo dispatch jest ładowany po ścieżce z `nativeLibraryDir`.
+
+## Czat z agentem (Etap 3b)
+
+- `ChatActivity`: historia z bazy (`chat`), odpowiedzi Gemmy strumieniowane na bieżąco.
+- **Odpowiedź z powiadomienia** („Odpowiedz”):
+  `ActionReceiver` → `AgentService.ACTION_ANSWER` → `Assistant.reply` → odpowiedź kolejnym popupem (także na zegarku).
+- **`Assistant`:**
+  - instrukcja systemowa: rola, zasady, skale stresu i Body Battery;
+  - `DayContext`: kalendarz, zegarek, otoczenie, aplikacje, przewijanie;
+  - ostatnie 8 wiadomości jako historia.
+- **Pamięć modelu:** zwalniany po 10 min bezczynności, ponowne ładowanie trwa ~2 s.
+
 ## Notatki techniczne: baza Gadgetbridge (schemat 163)
 
 Tabele greenDAO (nazwy kolumn w UPPER_SNAKE), wspólne kolumny: `TIMESTAMP`, `DEVICE_ID`, `USER_ID`.

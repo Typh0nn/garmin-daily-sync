@@ -70,9 +70,9 @@ object Notifier {
     }
 
     /** Wiadomość agenta: zawsze trafia do czatu, a popup pojawia się od razu albo po ciszy. */
-    fun nudge(ctx: Context, text: String) {
+    fun nudge(ctx: Context, text: String, logChat: Boolean = true) {
         val db = AgentDb.get(ctx)
-        db.log("chat", "agent", text)
+        if (logChat) db.log("chat", "agent", text)
         if (isQuiet(ctx)) {
             val prefs = AgentControl.prefs(ctx)
             val held = JSONArray(prefs.getString(HELD, "[]")).put(text)
@@ -105,10 +105,10 @@ object Notifier {
                 .setContentText(text)
                 .setStyle(Notification.BigTextStyle().bigText(text))
                 .setCategory(Notification.CATEGORY_MESSAGE)
-                .setContentIntent(openApp(ctx))
+                .setContentIntent(openChat(ctx))
                 .setAutoCancel(true)
                 .addAction(reply)
-                .addAction(action(ctx, "Czat", openApp(ctx)))
+                .addAction(action(ctx, "Czat", openChat(ctx)))
                 .addAction(action(ctx, "Później", broadcast(ctx, ACTION_LATER, id)))
                 .build()
         )
@@ -125,6 +125,13 @@ object Notifier {
         PendingIntent.getActivity(
             ctx, 0,
             Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+    private fun openChat(ctx: Context): PendingIntent =
+        PendingIntent.getActivity(
+            ctx, 1,
+            Intent(ctx, ChatActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 

@@ -66,6 +66,7 @@ class MainActivity : Activity() {
             render()
         }
         text("Szybki dostęp: dodaj kafelek „Agent” w szybkich ustawieniach.")
+        button("💬 Czat z agentem") { startActivity(Intent(this, ChatActivity::class.java)) }
 
         header("Uprawnienia")
         permission("Powiadomienia", granted(Manifest.permission.POST_NOTIFICATIONS)) {

@@ -28,7 +28,16 @@ class ActionReceiver : BroadcastReceiver() {
                 val text = RemoteInput.getResultsFromIntent(intent)
                     ?.getCharSequence(Notifier.KEY_REPLY)?.toString()
                 // Rozmowy z agentem są zapamiętywane w całości.
-                if (!text.isNullOrBlank()) AgentDb.get(ctx).log("chat", "user", text)
+                if (!text.isNullOrBlank()) {
+                    AgentDb.get(ctx).log("chat", "user", text)
+                    // Agent odpisuje kolejnym popupem (model działa w usłudze agenta).
+                    if (AgentControl.isEnabled(ctx) && Llm.modelName(ctx) != null) {
+                        ctx.startForegroundService(
+                            Intent(ctx, AgentService::class.java)
+                                .setAction(AgentService.ACTION_ANSWER).putExtra(AgentService.EXTRA_TEXT, text)
+                        )
+                    }
+                }
                 Notifier.cancel(ctx, id)
             }
             Notifier.ACTION_LATER -> {
