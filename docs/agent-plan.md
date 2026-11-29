@@ -148,6 +148,17 @@ czatem albo rozmową głosową.
   - ostatnie 8 wiadomości jako historia.
 - **Pamięć modelu:** zwalniany po 10 min bezczynności, ponowne ładowanie trwa ~2 s.
 
+## Historia przeglądania (Etap 4b)
+
+- **Dlaczego własna:** historia Chrome jest niedostępna dla innych aplikacji (Android ≥ 6, brak API Chrome).
+  Konto Google to chmura bez API, więc nie korzystamy.
+- **Odczyt:** `ScreenReader` czyta pasek adresu (`Browse.URL_BARS`: Chrome/Beta/Dev, Brave, Edge, Firefox, Samsung Internet).
+  Wymaga `flagReportViewIds`; co najwyżej co 3 s; pomija pasek z fokusem (wpisywanie).
+- **Zapis:** `browse/visit` = domena + ścieżka, bez „?…” i „#…” (`Browse.normalize`, testy w `BrowseTest`).
+  Czarna lista działa jak dla całej aplikacji.
+- **Ograniczenia:** tylko strony faktycznie otwarte od tej wersji; karty incognito nie są wiarygodnie rozpoznawane.
+- **Czat:** top 5 domen dziś + 3 ostatnie strony.
+
 ## Kamera (Etap 4a)
 
 - **Kiedy:** po odblokowaniu telefonu (`ACTION_USER_PRESENT`) + 3 s, najwyżej co 10 min, jedno zdjęcie przednim aparatem.

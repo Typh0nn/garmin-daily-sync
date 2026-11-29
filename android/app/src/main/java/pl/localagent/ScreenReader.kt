@@ -21,6 +21,8 @@ class ScreenReader : AccessibilityService() {
     private val scrolls = HashMap<String, Int>()
     private var minuteStart = System.currentTimeMillis()
     private var lastSnapshot = 0L
+    private var lastUrlCheck = 0L
+    private var lastUrl: String? = null
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         val pkg = event.packageName?.toString() ?: return
@@ -32,7 +34,22 @@ class ScreenReader : AccessibilityService() {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> snapshot(pkg, now)
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> if (now - lastSnapshot > 10_000) snapshot(pkg, now)
         }
+        // Przeglądarki: własna historia z paska adresu (domena + ścieżka), co najwyżej co 3 s.
+        if (pkg in Browse.URL_BARS && event.eventType != AccessibilityEvent.TYPE_VIEW_SCROLLED && now - lastUrlCheck > 3_000) {
+            lastUrlCheck = now
+            readUrl(pkg, now)
+        }
         if (now - minuteStart >= 60_000) flush(now)
+    }
+
+    private fun readUrl(pkg: String, now: Long) {
+        val bar = Browse.URL_BARS[pkg] ?: return
+        val node = rootInActiveWindow?.findAccessibilityNodeInfosByViewId(bar)?.firstOrNull() ?: return
+        if (node.isFocused) return // użytkownik właśnie wpisuje adres — to jeszcze nie odwiedzona strona
+        val entry = Browse.normalize(node.text?.toString()) ?: return
+        if (entry == lastUrl) return
+        lastUrl = entry
+        AgentDb.get(this).log("browse", "visit", entry, ts = now)
     }
 
     private fun snapshot(pkg: String, now: Long) {

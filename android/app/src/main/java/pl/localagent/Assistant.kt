@@ -102,6 +102,13 @@ object DayContext {
             out.appendLine("Kamera (opisy zdjęć, zdjęć nie zapisujemy): " + c.joinToString("; ") { "${hm.format(Date(it.ts))} ${it.data}" })
         }
 
+        val visits = db.since("browse", day).filter { it.kind == "visit" }
+        if (visits.isNotEmpty()) {
+            val top = visits.groupingBy { Browse.domain(it.data) }.eachCount().entries.sortedByDescending { it.value }.take(5)
+            out.appendLine("Przeglądarka dziś (strony): " + top.joinToString(", ") { "${it.key} ×${it.value}" } +
+                "; ostatnie: " + visits.takeLast(3).joinToString(", ") { "${hm.format(Date(it.ts))} ${it.data}" })
+        }
+
         val scrolls = HashMap<String, Int>()
         db.since("screen", day).filter { it.kind == "scroll" }.forEach {
             val p = it.data.split('|')

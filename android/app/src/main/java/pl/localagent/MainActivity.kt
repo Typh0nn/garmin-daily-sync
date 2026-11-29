@@ -449,6 +449,10 @@ class MainActivity : Activity() {
             } ?: text("Ostatni odczyt: jeszcze żaden (otwórz dowolną aplikację).")
         }
 
+        // Historia przeglądania (pasek adresu; domena + ścieżka, bez parametrów).
+        AgentDb.get(this).since("browse", startOfToday()).filter { it.kind == "visit" }.takeLast(5)
+            .forEach { text("🌐 ${hm.format(Date(it.ts))} ${it.data}") }
+
         // Opisy ekranu (Gemma, bez surowego tekstu).
         AgentDb.get(this).since("screen", startOfToday()).filter { it.kind == "summary" }.takeLast(5).forEach {
             val p = it.data.split('|', limit = 2)
