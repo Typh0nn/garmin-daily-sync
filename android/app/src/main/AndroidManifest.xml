@@ -24,9 +24,14 @@
         android:label="Agent"
         android:supportsRtl="true">
 
-        <!-- Biblioteki systemowe dla backendu GPU w LiteRT-LM (opcjonalne). -->
+        <!-- Biblioteki systemowe dla LiteRT-LM (opcjonalne): GPU oraz TPU (EdgeTPU w Google Tensor),
+             jak w AI Edge Gallery — bez deklaracji Android nie udostępnia ich aplikacji. -->
         <uses-native-library android:name="libvndksupport.so" android:required="false" />
         <uses-native-library android:name="libOpenCL.so" android:required="false" />
+        <uses-native-library android:name="libedgetpu_litert.so" android:required="false" />
+        <uses-native-library android:name="libedgetpu_util.so" android:required="false" />
+        <uses-native-library android:name="libedgetpu_tachyon.google.so" android:required="false" />
+        <uses-native-library android:name="libedgetpu_client.google.so" android:required="false" />
 
         <activity
             android:name=".MainActivity"

@@ -66,12 +66,11 @@ object Llm {
     fun ensureLoaded(ctx: Context): String {
         engine?.let { return backend!! }
         val path = modelFile(ctx).path
-        val candidates = buildList {
-            if (modelName(ctx)?.contains("Tensor", ignoreCase = true) == true) {
-                add("TPU (NPU)" to Backend.NPU(nativeLibraryDir = ctx.applicationInfo.nativeLibraryDir))
-            }
-            add("GPU" to Backend.GPU())
-            add("CPU" to Backend.CPU())
+        // Plik skompilowany pod Google Tensor działa tylko na TPU; plik ogólny: GPU, potem CPU.
+        val candidates = if (modelName(ctx)?.contains("Tensor", ignoreCase = true) == true) {
+            listOf("TPU (NPU)" to Backend.NPU(nativeLibraryDir = ctx.applicationInfo.nativeLibraryDir))
+        } else {
+            listOf("GPU" to Backend.GPU(), "CPU" to Backend.CPU())
         }
         val errors = StringBuilder()
         for ((label, b) in candidates) {
@@ -83,7 +82,9 @@ object Llm {
                 AgentDb.get(ctx).log("llm", "loaded", label)
                 return label
             } catch (t: Throwable) {
-                errors.append("$label: ${t.message?.take(200)}\n")
+                // Pełny łańcuch przyczyn: pierwsza linia komunikatu bywa ogólna, sedno jest głębiej.
+                val chain = generateSequence(t) { it.cause }.joinToString(" ← ") { it.message.orEmpty() }
+                errors.append("$label: ${chain.take(1500)}\n")
             }
         }
         AgentDb.get(ctx).log("error", "llm_load", errors.toString())

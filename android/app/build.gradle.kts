@@ -38,6 +38,12 @@ android {
         noCompress += "tflite"
     }
 
+    // Backend NPU ładuje bibliotekę dispatch (libLiteRtDispatch_GoogleTensor.so) po ścieżce
+    // z nativeLibraryDir — biblioteki muszą być rozpakowane przy instalacji.
+    packaging {
+        jniLibs { useLegacyPackaging = true }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
