@@ -111,6 +111,11 @@ object Profile {
         watch.filter { it.kind == "steps" && it.ts >= dayStart }.sumOf { it.data.toLongOrNull() ?: 0L }
             .takeIf { it > 0 }?.let { parts += "kroki $it" }
 
+        val places = PlaceLogic.durations(
+            db.since("place", dayStart - 7 * DAY).filter { it.kind == "state" }.map { it.ts to it.data }, dayStart, dayEnd
+        ).filter { it.value >= 30 * 60_000L }
+        if (places.isNotEmpty()) parts += "miejsca: " + places.entries.joinToString(", ") { "${it.key} ${it.value / 3_600_000L} h" }
+
         val apps = UsageCollector.durations(db, dayStart, dayEnd).filter { it.first != ctx.packageName }
         if (apps.isNotEmpty()) {
             parts += "telefon ${apps.sumOf { it.second } / 60_000} min; najwięcej: " +

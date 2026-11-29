@@ -26,6 +26,7 @@ class MainActivity : Activity() {
     private var importResult: String? = null
     private var llmStatus: String? = null
     private var profileStatus: String? = null
+    private var placeStatus: String? = null
     @Volatile private var lastLlmUi = 0L
     private val hm = SimpleDateFormat("HH:mm", Locale.getDefault())
 
@@ -106,6 +107,7 @@ class MainActivity : Activity() {
 
         watchSection()
         profileSection()
+        placesSection()
         ambientSection()
         meetingSection()
         screenSection()
@@ -350,6 +352,34 @@ class MainActivity : Activity() {
                 .setNegativeButton("Anuluj", null)
                 .show()
         }
+    }
+
+    private fun placesSection() {
+        header("Miejsca (dom / praca / w drodze)")
+        if (!Places.hasForeground(this)) {
+            button("✗ Lokalizacja — nadaj") {
+                requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 4)
+            }
+            return
+        }
+        if (!Places.hasBackground(this)) {
+            text("Agent sprawdza miejsce w tle: w następnym oknie wybierz „Zezwalaj zawsze”.")
+            button("✗ Lokalizacja w tle — nadaj") {
+                requestPermissions(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION), 5)
+            }
+        }
+        Places.current(AgentDb.get(this))?.let { text("Teraz: ${it.data} (od ${hm.format(Date(it.ts))})") }
+        val saved = Places.saved(this).associateBy { it.name }
+        Places.NAMES.forEach { name ->
+            val s = saved[name]
+            text(if (s == null) "„$name”: nie zapisano" else "„$name”: zapisano" + (s.ssid?.let { " (Wi-Fi: $it)" } ?: ""))
+            button(if (s == null) "To jest „$name” (zapisz obecne miejsce)" else "Zapisz „$name” ponownie tutaj") {
+                placeStatus = "Ustalam położenie…"
+                render()
+                Places.saveCurrent(this, name) { msg -> placeStatus = msg; render() }
+            }
+        }
+        placeStatus?.let { text(it) }
     }
 
     private fun meetingSection() {

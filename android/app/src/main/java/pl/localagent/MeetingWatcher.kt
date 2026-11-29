@@ -86,6 +86,8 @@ object MeetingWatcher {
         val next = CalendarReader.between(ctx, ep.end, ep.end + 6 * 3_600_000L).firstOrNull { it.begin >= ep.end }
         val facts = buildString {
             appendLine("Rozmowa/spotkanie: $span ($minutes min)" + (title?.let { ", w kalendarzu: „$it”" } ?: ""))
+            AgentDb.get(ctx).since("place", ep.start - 86_400_000L).lastOrNull { it.kind == "state" && it.ts <= ep.end }
+                ?.let { appendLine("Miejsce: ${it.data}") }
             if (stats == null || stats.samples < 3) {
                 appendLine("Stres w trakcie: za mało pomiarów z zegarka (mierzy stres tylko w bezruchu).")
             } else {

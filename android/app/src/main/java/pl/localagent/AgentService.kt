@@ -197,6 +197,11 @@ class AgentService : Service() {
         }
         importWatch()
         try {
+            Places.tick(this, db)
+        } catch (e: Exception) {
+            db.log("error", "places_tick", e.toString())
+        }
+        try {
             Profile.tick(this)
         } catch (e: Exception) {
             db.log("error", "profile_tick", e.toString())

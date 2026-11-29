@@ -79,6 +79,8 @@ object DayContext {
         StressSummary.describe(today.filter { it.kind == "stress" }.mapNotNull { e -> e.data.toIntOrNull()?.let { e.ts to it } })
             ?.let { out.appendLine("Stres dziś: $it") }
 
+        Places.current(db)?.let { out.appendLine("Miejsce: ${it.data} (od ${hm.format(Date(it.ts))})") }
+
         val audio = db.since("audio", day).filter { it.kind == "state" }
         audio.lastOrNull()?.let { out.appendLine("Otoczenie teraz: ${it.data} (od ${hm.format(Date(it.ts))})") }
 

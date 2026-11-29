@@ -148,6 +148,20 @@ czatem albo rozmową głosową.
   - ostatnie 8 wiadomości jako historia.
 - **Pamięć modelu:** zwalniany po 10 min bezczynności, ponowne ładowanie trwa ~2 s.
 
+## Miejsca (Etap 1d, cz. 2)
+
+- **Rozpoznawanie** co 15 min (oszczędzanie energii: co 60 min): jedna lokalizacja (dostawca fused) + nazwa sieci Wi-Fi → etykieta:
+  - Wi-Fi zapisanego miejsca albo ≤150 m od niego → `dom` / `praca`,
+  - ruch >2 m/s → `w drodze`,
+  - w pozostałych przypadkach → `inne`.
+
+  Logika w `PlaceLogic`, testy w `PlaceLogicTest`.
+- **Zapis:** tylko zmiana etykiety (`place/state`); współrzędnych nie zapisujemy.
+  Zapisane punkty to wyłącznie te, które wskazał użytkownik („To jest Dom/Praca”).
+- **Uprawnienia:** lokalizacja dokładna + „Zezwalaj zawsze” (Android wymaga tego dla Wi-Fi i lokalizacji w tle).
+- **Użycie:** czat („Miejsce: praca od 9:12”), profil dnia (godziny w miejscach), scenariusz spotkania.
+- **Mikrofon:** 2026-11-29 użytkownik potwierdził wariant B (bez transkrypcji); notatki ze spotkań na żądanie — nie.
+
 ## Profil dnia (Etap 2)
 
 - **Nauka:** dni liczone od pierwszego uruchomienia; dni 1–10 to tylko obserwacja (wyjątek: scenariusz spotkania).
