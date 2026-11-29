@@ -113,6 +113,24 @@ czatem albo rozmową głosową.
   Trzymamy 5 ostatnich wydań.
 - **Zapas, gdyby Obtainium zostało zablokowane:** instalacja przez Shizuku (debugowanie bezprzewodowe, bez komputera).
 
+## Gemma w Agencie (Etap 3a)
+
+- **Biblioteki:**
+  - `litertlm-android` 0.20.0 i `litert-npu-runtime-google-tensor` 2.4.1 (`libLiteRtDispatch_GoogleTensor.so`);
+  - Kotlin 2.4.21, bo LiteRT-LM jest zbudowany Kotlinem 2.4.
+- **Model:**
+  - plik `gemma-4-E2B-it_Google_Tensor_G5.litertlm` (TPU, ~3,1 GB) z `huggingface.co/litert-community/gemma-4-E2B-it-litert-lm`;
+  - użytkownik pobiera go w przeglądarce i wskazuje w Agencie;
+  - Agent kopiuje go do `filesDir/models/model.litertlm`, bo LiteRT-LM potrzebuje ścieżki pliku.
+- **Backend:** NPU (gdy nazwa pliku zawiera „Tensor”) → GPU → CPU. Użyty backend widać na ekranie.
+- **Kryterium:** odpowiedź po polsku na TPU, pierwszy token ≤ ~1,5 s
+  (AI Edge Gallery: 773 ms na krótką wiadomość), płynne strumieniowanie.
+- **Znane ryzyka z GitHuba:**
+  - gemma-4-E4B wywala się na Tensor G5, a E2B działa;
+  - starsze wersje LiteRT-LM ładowały bibliotekę Qualcomma zamiast Tensora.
+- **Budowanie lokalne:** proxy kontenera nie oddaje części nowych artefaktów Maven Central (404),
+  więc kompiluje CI. Gotowe wydanie powstaje tylko po udanym buildzie i testach.
+
 ## Notatki techniczne: baza Gadgetbridge (schemat 163)
 
 Tabele greenDAO (nazwy kolumn w UPPER_SNAKE), wspólne kolumny: `TIMESTAMP`, `DEVICE_ID`, `USER_ID`.
