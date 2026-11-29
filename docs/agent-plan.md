@@ -148,6 +148,16 @@ czatem albo rozmową głosową.
   - ostatnie 8 wiadomości jako historia.
 - **Pamięć modelu:** zwalniany po 10 min bezczynności, ponowne ładowanie trwa ~2 s.
 
+## Rozmowa głosowa na żywo (Etap 3e)
+
+- **Start:** przycisk 🎤 w czacie (⏹ kończy).
+- **Rozpoznawanie mowy:** `SpeechRecognizer.createOnDeviceSpeechRecognizer`, pl-PL, wyłącznie na urządzeniu.
+  Brak polskiego modelu → `triggerModelDownload`.
+- **Odpowiedź:** Gemma; `TextToSpeech` pl-PL czyta zdanie po zdaniu w trakcie generowania.
+- **Po odpowiedzi** agent znów słucha; cisza / brak rozpoznania kończy rozmowę.
+- **Na czas rozmowy** nasłuch otoczenia jest wstrzymany (`AgentService.setAmbientPaused`), żeby rozmowa z agentem nie liczyła się jako spotkanie.
+- **Głos** agenta słychać tylko w tym trybie (zasada 4).
+
 ## Miejsca (Etap 1d, cz. 2)
 
 - **Użytkownik pracuje z domu** → śledzimy tylko **dom** (2026-11-29).

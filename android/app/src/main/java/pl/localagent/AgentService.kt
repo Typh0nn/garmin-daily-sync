@@ -23,7 +23,8 @@ class AgentService : Service() {
     private lateinit var handler: Handler
     private lateinit var db: AgentDb
     private var ambient: AmbientListener? = null
-    private var micType = false // usługa ma typ „microphone” (nadawany tylko z pierwszego planu)
+    private var micType = false
+    @Volatile private var ambientPaused = false // na czas rozmowy głosowej z agentem // usługa ma typ „microphone” (nadawany tylko z pierwszego planu)
 
     private val tick = object : Runnable {
         override fun run() {
@@ -137,6 +138,7 @@ class AgentService : Service() {
         val detail = when {
             !AgentControl.micEnabled(this) -> "Obserwuję (mikrofon wyłączony)"
             !micType -> "Obserwuję. Mikrofon: otwórz aplikację, aby wznowić"
+            ambientPaused -> { listener.stop(); "Rozmowa z agentem: nasłuch otoczenia wstrzymany" }
             powerSave() -> { listener.stop(); "Oszczędzanie energii: mikrofon wstrzymany" }
             else -> try {
                 if (listener.start()) "Obserwuję, słucham otoczenia" else "Obserwuję (brak zgody na mikrofon)"
@@ -231,6 +233,12 @@ class AgentService : Service() {
      * Osobny wątek: generowanie trwa kilka sekund i nie może wstrzymywać nasłuchu otoczenia ani zbierania danych.
      */
     fun enqueueAnswer(text: String) = Thread { answer(this, text) }.start()
+
+    /** Wstrzymanie nasłuchu otoczenia na czas rozmowy głosowej z agentem (mikrofon zajmuje rozpoznawanie mowy). */
+    fun setAmbientPaused(paused: Boolean) {
+        ambientPaused = paused
+        handler.post { updateMic() }
+    }
 
     companion object {
         /** Działająca usługa (ten sam proces) — odbiornik powiadomień przekazuje jej wiadomości bez ponownego startu. */
