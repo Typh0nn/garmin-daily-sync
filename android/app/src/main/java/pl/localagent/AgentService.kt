@@ -197,6 +197,11 @@ class AgentService : Service() {
         }
         importWatch()
         try {
+            ScreenSummarizer.tick(this)
+        } catch (e: Exception) {
+            db.log("error", "screen_tick", e.toString())
+        }
+        try {
             MeetingWatcher.tick(this, db)
         } catch (e: Exception) {
             db.log("error", "meeting_tick", e.toString())

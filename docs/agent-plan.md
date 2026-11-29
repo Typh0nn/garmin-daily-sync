@@ -148,6 +148,16 @@ czatem albo rozmową głosową.
   - ostatnie 8 wiadomości jako historia.
 - **Pamięć modelu:** zwalniany po 10 min bezczynności, ponowne ładowanie trwa ~2 s.
 
+## Opisy ekranu (Etap 3d)
+
+- **`ScreenSummarizer`:** Gemma zamienia bieżący tekst ekranu (tylko w pamięci) w jedno zdanie „czym zajmuje się użytkownik”.
+  - Najwyżej co 5 min na aplikację, od razu po zmianie aplikacji.
+  - Nie działa w trybie oszczędzania energii.
+  - Aplikacje z czarnej listy nie są w ogóle czytane.
+- **Zapis:** `screen/summary` = „pakiet|opis”; surowego tekstu nie zapisujemy.
+- **Czat:** dostaje 8 ostatnich opisów z dzisiaj.
+  Zmiana po pytaniu użytkownika „o czym pisałem z Claude?” — agent widział tylko czas w aplikacjach.
+
 ## Scenariusz spotkania (Etap 3c)
 
 - **Spotkanie** = rozmowa z mikrofonu (`rozmowa`/`telefon`) ≥ 5 min.

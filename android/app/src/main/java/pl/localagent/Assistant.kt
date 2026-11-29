@@ -18,6 +18,8 @@ object Assistant {
         - Proponuj jeden mały, wykonalny krok zamiast listy porad.
         - Nie stawiasz diagnoz medycznych; przy niepokojących objawach zasugeruj kontakt z lekarzem.
         - Stres Garmina: 0–25 odpoczynek, 26–50 niski, 51–75 średni, 76–100 wysoki. Body Battery: 0–100.
+        - „Ekran (opisy)” to jednozdaniowe opisy tego, co użytkownik robił w aplikacjach (tworzone z treści ekranu).
+          Pełnej treści nie masz — jeśli pytanie wymaga szczegółów spoza opisów, powiedz to wprost.
     """.trimIndent()
 
     /** Odpowiedź agenta na wiadomość użytkownika (wiadomość jest już zapisana w bazie przez wywołującego). */
@@ -79,6 +81,14 @@ object DayContext {
         val apps = UsageCollector.durations(db, day, now).filter { it.first != ctx.packageName }.take(5)
         if (apps.isNotEmpty()) {
             out.appendLine("Aplikacje dziś: " + apps.joinToString(", ") { "${label(ctx, it.first)} ${it.second / 60_000} min" })
+        }
+
+        val summaries = db.since("screen", day).filter { it.kind == "summary" }.takeLast(8)
+        if (summaries.isNotEmpty()) {
+            out.appendLine("Ekran (opisy, najnowsze na końcu): " + summaries.joinToString("; ") {
+                val p = it.data.split('|', limit = 2)
+                "${hm.format(Date(it.ts))} ${label(ctx, p[0])}: ${p.getOrNull(1).orEmpty()}"
+            })
         }
 
         val scrolls = HashMap<String, Int>()

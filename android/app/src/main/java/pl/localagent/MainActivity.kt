@@ -355,6 +355,12 @@ class MainActivity : Activity() {
             text("Włączony. Tekst zostaje tylko w pamięci; zapisywane jest samo przewijanie.")
         }
 
+        // Opisy ekranu (Gemma, bez surowego tekstu).
+        AgentDb.get(this).since("screen", startOfToday()).filter { it.kind == "summary" }.takeLast(5).forEach {
+            val p = it.data.split('|', limit = 2)
+            text("${hm.format(Date(it.ts))} ${label(p[0])}: ${p.getOrNull(1).orEmpty()}")
+        }
+
         // Przewijanie dziś (podstawa do wykrywania doomscrollingu).
         val scrolls = HashMap<String, Int>()
         AgentDb.get(this).since("screen", startOfToday()).filter { it.kind == "scroll" }.forEach {
