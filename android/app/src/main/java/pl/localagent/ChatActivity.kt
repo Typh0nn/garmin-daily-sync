@@ -1,6 +1,7 @@
 package pl.localagent
 
 import android.app.Activity
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.WindowInsets
@@ -77,31 +78,52 @@ class ChatActivity : Activity() {
             val result = try {
                 Assistant.reply(this, text) { partial ->
                     val now = System.currentTimeMillis()
-                    if (now - lastUi > 250) { lastUi = now; runOnUiThread { answer.text = "Agent: $partial"; scrollDown() } }
+                    if (now - lastUi > 250) { lastUi = now; runOnUiThread { answer.text = partial; scrollDown() } }
                 }
             } catch (t: Throwable) {
                 AgentDb.get(this).log("error", "chat", t.toString())
                 "Błąd modelu: ${t.message}"
             }
             runOnUiThread {
-                answer.text = "Agent: $result"
+                answer.text = result
                 send.isEnabled = true
                 scrollDown()
             }
         }.start()
     }
 
+    /** Dymek w stylu komunikatora: tekst + mała godzina HH:mm w prawym dolnym rogu. Zwraca pole tekstu. */
     private fun bubble(who: String, text: String, ts: Long = System.currentTimeMillis()): TextView {
-        val view = TextView(this).apply {
-            this.text = "$who: $text"
+        val mine = who == "Ty"
+        val body = TextView(this).apply {
+            this.text = text
             textSize = 16f
-            setPadding(dp(10), dp(8), dp(10), dp(8))
             setTextIsSelectable(true)
-            gravity = if (who == "Ty") Gravity.END else Gravity.START
-            contentDescription = "${hm.format(Date(ts))} $who"
         }
-        list.addView(view)
-        return view
+        val time = TextView(this).apply {
+            this.text = hm.format(Date(ts))
+            textSize = 11f
+            alpha = 0.6f
+            gravity = Gravity.END
+        }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(8), dp(12), dp(6))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat()
+                setColor(if (mine) 0x4025D366 else 0x26888888) // półprzezroczyste: działa w jasnym i ciemnym motywie
+            }
+            addView(body)
+            addView(time, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            contentDescription = "${hm.format(Date(ts))} $who: $text"
+        }
+        list.addView(box, LinearLayout.LayoutParams(
+            (resources.displayMetrics.widthPixels * 0.8).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+            gravity = if (mine) Gravity.END else Gravity.START
+            topMargin = dp(6)
+        })
+        return body
     }
 
     private fun scrollDown() = scroll.post { scroll.fullScroll(ScrollView.FOCUS_DOWN) }

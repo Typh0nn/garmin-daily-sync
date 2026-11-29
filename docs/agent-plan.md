@@ -148,6 +148,21 @@ czatem albo rozmową głosową.
   - ostatnie 8 wiadomości jako historia.
 - **Pamięć modelu:** zwalniany po 10 min bezczynności, ponowne ładowanie trwa ~2 s.
 
+## Profil dnia (Etap 2)
+
+- **Nauka:** dni liczone od pierwszego uruchomienia; dni 1–10 to tylko obserwacja (wyjątek: scenariusz spotkania).
+- **Codziennie po 4:00** (i przyciskiem „Odśwież”) `Profile.update` robi skróty 7 ostatnich dni:
+  - sen (okno faz snu 18:00–14:00, wynik),
+  - stres w porach dnia, kroki,
+  - telefon (suma, top 3, ostatnie użycie po 22:00),
+  - rozmowy ≥5 min,
+  - opisy ekranu.
+
+  Gemma na tej podstawie pisze profil (maks. 120 słów, sekcje Sen / Poranek / Praca i spotkania / Telefon / Stres / Wieczór / Do obserwacji).
+- **Wersje:** `profile/auto` (agent) i `profile/user` (poprawka użytkownika, ważniejsza przy kolejnej aktualizacji); historia zostaje w bazie.
+- **Czat** dostaje profil w kontekście.
+- **Następny krok:** po 10. dniu propozycje reguł (wyciszenie przed snem, doomscrolling, przerwy przy stresie) do zatwierdzenia.
+
 ## Opisy ekranu (Etap 3d)
 
 - **`ScreenSummarizer`:** Gemma zamienia bieżący tekst ekranu (tylko w pamięci) w jedno zdanie „czym zajmuje się użytkownik”.

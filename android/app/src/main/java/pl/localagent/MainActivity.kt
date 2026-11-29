@@ -2,6 +2,7 @@ package pl.localagent
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -10,6 +11,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.view.WindowInsets
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -23,6 +25,7 @@ class MainActivity : Activity() {
     private lateinit var content: LinearLayout
     private var importResult: String? = null
     private var llmStatus: String? = null
+    private var profileStatus: String? = null
     @Volatile private var lastLlmUi = 0L
     private val hm = SimpleDateFormat("HH:mm", Locale.getDefault())
 
@@ -102,6 +105,7 @@ class MainActivity : Activity() {
         }
 
         watchSection()
+        profileSection()
         ambientSection()
         meetingSection()
         screenSection()
@@ -318,6 +322,36 @@ class MainActivity : Activity() {
         totals.entries.sortedByDescending { it.value }.forEach { (label, ms) -> text("${minutes(ms)}  $label") }
     }
 
+    private fun profileSection() {
+        header("Profil dnia (nauka)")
+        val day = Profile.learningDay(this)
+        text(
+            if (day <= Profile.LEARNING_DAYS) "Dzień nauki $day z ${Profile.LEARNING_DAYS}: agent obserwuje i nie wtrąca się (poza spotkaniami)."
+            else "Nauka zakończona — na podstawie profilu przyjdą propozycje reguł do zatwierdzenia."
+        )
+        val p = Profile.current(this)
+        if (p == null) text("Profil powstanie automatycznie po 4:00 (albo odśwież teraz).")
+        else text("${if (p.kind == "user") "Twoja wersja" else "Wersja agenta"} z ${hm.format(Date(p.ts))}:\n${p.data}")
+        profileStatus?.let { text(it) }
+        button("Odśwież profil teraz") {
+            profileStatus = "Aktualizuję profil (Gemma, kilkanaście sekund)…"
+            render()
+            Thread {
+                val r = Profile.update(this)
+                runOnUiThread { profileStatus = if (r.startsWith("Błąd") || r.startsWith("Za mało")) r else null; render() }
+            }.start()
+        }
+        button("Popraw profil") {
+            val edit = EditText(this).apply { setText(Profile.current(this@MainActivity)?.data.orEmpty()); minLines = 6 }
+            AlertDialog.Builder(this)
+                .setTitle("Profil dnia")
+                .setView(edit)
+                .setPositiveButton("Zapisz") { _, _ -> Profile.saveUser(this, edit.text.toString()); render() }
+                .setNegativeButton("Anuluj", null)
+                .show()
+        }
+    }
+
     private fun meetingSection() {
         header("Rozmowy i spotkania dziś")
         val talks = AgentDb.get(this).since("episode", startOfToday()).filter { it.kind == "talk" }
@@ -352,7 +386,10 @@ class MainActivity : Activity() {
             )
             button("Otwórz ułatwienia dostępu") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         } else {
-            text("Włączony. Tekst zostaje tylko w pamięci; zapisywane jest samo przewijanie.")
+            text("Włączony. Tekst zostaje tylko w pamięci; zapisywane są przewijanie i krótkie opisy (Gemma).")
+            ScreenContext.pkg?.let {
+                text("Ostatni odczyt: ${label(it)} o ${hm.format(Date(ScreenContext.at))} (${ScreenContext.text.length} znaków)")
+            } ?: text("Ostatni odczyt: jeszcze żaden (otwórz dowolną aplikację).")
         }
 
         // Opisy ekranu (Gemma, bez surowego tekstu).

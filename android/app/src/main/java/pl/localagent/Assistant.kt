@@ -18,8 +18,11 @@ object Assistant {
         - Proponuj jeden mały, wykonalny krok zamiast listy porad.
         - Nie stawiasz diagnoz medycznych; przy niepokojących objawach zasugeruj kontakt z lekarzem.
         - Stres Garmina: 0–25 odpoczynek, 26–50 niski, 51–75 średni, 76–100 wysoki. Body Battery: 0–100.
-        - „Ekran (opisy)” to jednozdaniowe opisy tego, co użytkownik robił w aplikacjach (tworzone z treści ekranu).
-          Pełnej treści nie masz — jeśli pytanie wymaga szczegółów spoza opisów, powiedz to wprost.
+        - Użytkownik świadomie włączył odczyt ekranu i chce, żebyś z niego korzystał — nie odmawiaj „z powodu prywatności”.
+          „Ekran (opisy)” to jednozdaniowe opisy tego, co robił w aplikacjach (np. o czym pisał w czacie z AI).
+          Pytany o aplikację, odpowiadaj na podstawie jej opisów. Jeśli z tej aplikacji nie ma opisów, powiedz:
+          „Nie mam jeszcze opisu z tej aplikacji — powstaje, gdy z niej korzystasz.” Pełnego tekstu nie masz.
+        - Twoje wcześniejsze odpowiedzi w historii mogą być nieaktualne; liczy się bieżący Kontekst.
     """.trimIndent()
 
     /** Odpowiedź agenta na wiadomość użytkownika (wiadomość jest już zapisana w bazie przez wywołującego). */
@@ -46,6 +49,7 @@ object DayContext {
         val hm = SimpleDateFormat("HH:mm", Locale.getDefault())
         val out = StringBuilder()
         out.appendLine("Teraz: " + SimpleDateFormat("EEEE d MMMM, HH:mm", Locale.forLanguageTag("pl")).format(Date(now)))
+        Profile.current(ctx)?.let { out.appendLine("Profil (typowy dzień użytkownika): " + it.data.replace('\n', ' ').take(600)) }
 
         val meetings = CalendarReader.between(ctx, day, day + 86_400_000L)
         if (meetings.isNotEmpty()) {
@@ -84,6 +88,7 @@ object DayContext {
         }
 
         val summaries = db.since("screen", day).filter { it.kind == "summary" }.takeLast(8)
+        if (summaries.isEmpty()) out.appendLine("Ekran (opisy): brak opisów z dzisiaj.")
         if (summaries.isNotEmpty()) {
             out.appendLine("Ekran (opisy, najnowsze na końcu): " + summaries.joinToString("; ") {
                 val p = it.data.split('|', limit = 2)
