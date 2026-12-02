@@ -181,6 +181,21 @@ object Reports {
                     .put("errors", JSONArray(db.since("error", from).takeLast(200).map { e ->
                         JSONObject().put("ts", iso.format(Date(e.ts))).put("kind", e.kind).put("data", e.data.take(500))
                     }))
+                    // Świeżość danych z zegarka (czas ostatniej próbki per rodzaj) i stan pliku eksportu.
+                    .put("watch_latest", JSONObject(db.latestTs("watch").mapValues { iso.format(Date(it.value)) }))
+                    .put("gb_export", JSONObject().apply {
+                        Gadgetbridge.exportUri(ctx)?.let { Gadgetbridge.fileInfo(ctx, it) }?.let { (size, modified) ->
+                            put("size", size ?: JSONObject.NULL)
+                            put("modified", modified?.let { iso.format(Date(it)) } ?: JSONObject.NULL)
+                        }
+                        val imported = AgentControl.prefs(ctx).getLong(Gadgetbridge.KEY_IMPORTED_MOD, 0)
+                        put("imported_modified", if (imported > 0) iso.format(Date(imported)) else JSONObject.NULL)
+                    })
+                    // Oś czasu bez treści: synchronizacja zegarka, start/stop agenta, przerwy w pętli, cisza,
+                    // oszczędzanie energii, mikrofon wł./wył., reguły, kamera (powód zdjęcia/pominięcia).
+                    .put("timeline", JSONArray(timeline(db, from).takeLast(3000).map { e ->
+                        JSONArray(listOf(iso.format(Date(e.ts)), e.source, e.kind, e.data.take(80)))
+                    }))
             )
         }
 
@@ -233,6 +248,12 @@ object Reports {
         }
         return out
     }
+
+    private fun timeline(db: AgentDb, from: Long): List<Event> =
+        (listOf("watch_sync", "agent", "system", "rule", "report").flatMap { db.since(it, from) } +
+            db.since("audio", from).filter { it.kind == "listening" } +
+            db.since("camera", from).filter { it.kind == "trigger" || it.kind == "skipped" })
+            .sortedBy { it.ts }
 
     private fun http(method: String, url: String, token: String, body: String? = null, raw: Boolean = false): Pair<Int, String> {
         val c = URL(url).openConnection() as HttpURLConnection

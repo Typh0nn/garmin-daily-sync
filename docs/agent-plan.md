@@ -195,7 +195,11 @@ czatem albo rozmową głosową.
   Typ usługi `camera` nadawany tylko z pierwszego planu, jak mikrofon. Nie działa w trybie oszczędzania energii.
 - **Czat** dostaje 4 ostatnie opisy z kamery.
 - **Wynik (2026-11-29):** analiza obrazu działa na Pixelu 10 Pro; użytkownik ocenia opisy jako trafne.
-- **Następny krok:** zdjęcia z kontekstu dźwięku, gdy telefon leży ekranem do góry (czujniki).
+- **Z kontekstu dźwięku (2026-12-02):** nowa etykieta otoczenia (rozmowa, TV/radio, kuchnia, muzyka, klawiatura)
+  → ok. 1 s odczytu akcelerometru i czujnika światła (`PostureMath`).
+  Zdjęcie tylko, gdy telefon nie leży ekranem w dół, nie jest w ruchu i nie jest w ciemności (kieszeń, noc).
+  Nie działa w ciszy (Nie przeszkadzać / Pora snu) ani w oszczędzaniu energii. Wspólny limit z odblokowaniem: co 10 min.
+  Do bazy trafia powód zdjęcia albo pominięcia (`camera/trigger`, `camera/skipped`).
 
 ## Rozmowa głosowa na żywo (Etap 3e)
 
@@ -235,7 +239,18 @@ czatem albo rozmową głosową.
   Gemma na tej podstawie pisze profil (maks. 120 słów, sekcje Sen / Poranek / Praca i spotkania / Telefon / Stres / Wieczór / Do obserwacji).
 - **Wersje:** `profile/auto` (agent) i `profile/user` (poprawka użytkownika, ważniejsza przy kolejnej aktualizacji); historia zostaje w bazie.
 - **Czat** dostaje profil w kontekście.
-- **Następny krok:** po 10. dniu propozycje reguł (wyciszenie przed snem, doomscrolling, przerwy przy stresie) do zatwierdzenia.
+- **Reguły (2026-12-02):** po 10. dniu agent sam proponuje reguły (popup + sekcja „Reguły”); wcześniej przyciskiem.
+  Trzy typy o stałej logice, parametry policzone z danych:
+  - **Wyciszenie przed snem:** mediana zasypiania z zegarka (min. 3 noce) minus 45 min.
+    Jedno przypomnienie na wieczór, gdy używasz odblokowanego telefonu.
+  - **Przewijanie:** ≥ 60% minut z ostatnich 20 min przewijania jednej aplikacji → przypomnienie, najwyżej co 45 min.
+  - **Przerwa przy stresie:** próg = Twoje 20% najwyższych wartości (51–76), podnoszony o 5,
+    aż takich sytuacji będzie najwyżej ~2 dziennie. 20 min, najwyżej co 90 min.
+    Nie działa, gdy dane z zegarka mają ponad 30 min.
+
+  Użytkownik może regułę zatwierdzić, zmienić jej próg, odrzucić, a później wyłączyć lub włączyć.
+  Działa tylko zatwierdzona. W ciszy i w trakcie rozmów reguły milczą (bez odkładania na później).
+  Zatwierdzone reguły trafiają do kontekstu czatu. Historia zmian i wyzwoleń: `rule/*` w bazie.
 
 ## Opisy ekranu (Etap 3d)
 
@@ -266,6 +281,11 @@ Służą do ulepszania aplikacji. Agent wysyła raport tylko na prośbę Claude,
 - **Zawartość (twardy limit w `ReportRules.ALLOWED`):**
   - `diag`: wersja, uprawnienia i przełączniki, model i backend, status Gadgetbridge,
     liczba zdarzeń per dzień, źródło i rodzaj (bez treści), błędy (do 200).
+    Do diagnozy importu z zegarka dochodzą:
+    - świeżość danych z zegarka (czas ostatniej próbki per rodzaj),
+    - stan pliku eksportu,
+    - oś czasu bez treści: synchronizacja, start/stop agenta, przerwy w pętli (`system/gap`),
+      cisza, oszczędzanie energii, mikrofon, reguły, kamera.
   - `summary`: na każdy dzień:
     - skrót dnia (sen, stres w porach dnia, kroki, telefon, rozmowy; **bez** miejsc i opisów ekranu),
     - przewijanie per aplikacja,
@@ -326,3 +346,11 @@ Tabele greenDAO (nazwy kolumn w UPPER_SNAKE), wspólne kolumny: `TIMESTAMP`, `DE
 ## Otwarte kwestie
 
 - System operacyjny komputera: nieznany (potrzebny dopiero do ActivityWatch).
+- Import z zegarka: użytkownik podejrzewa, że nie działa regularnie (2026-12-02).
+  Do sprawdzenia na pierwszym raporcie (`diag.timeline`, `watch_latest`, `gb_export`, `system/gap`).
+  Hipotezy:
+  - pętla agenta staje w głębokim śnie telefonu,
+  - import pomijany, bo plik eksportu nie zmienia daty,
+  - Gadgetbridge nie odpowiada na prośby o synchronizację.
+- Kolejność do końca: komputer i metatracker (do ustalenia), jedzenie; **Google Tasks na samym końcu** —
+  przed tym krokiem pauza i instrukcja dla użytkownika (projekt Google Cloud, klient OAuth).

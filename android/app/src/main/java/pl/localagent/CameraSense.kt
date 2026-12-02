@@ -17,8 +17,8 @@ import android.os.PowerManager
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Kamera (Etap 4a): po odblokowaniu telefonu (patrzysz w ekran) jedno zdjęcie przednim aparatem,
- * najwyżej co 10 min. Gemma opisuje je jednym zdaniem; ZDJĘCIE NIE JEST ZAPISYWANE — tylko opis (camera/summary).
+ * Kamera (Etap 4a): jedno zdjęcie przednim aparatem po odblokowaniu telefonu (patrzysz w ekran)
+ * albo przy zmianie dźwięku otoczenia ([onAudioContext]), najwyżej co 10 min. Gemma opisuje je jednym zdaniem; ZDJĘCIE NIE JEST ZAPISYWANE — tylko opis (camera/summary).
  * Domyślnie wyłączona; nie działa w trybie oszczędzania energii.
  */
 object CameraSense {
@@ -44,6 +44,23 @@ object CameraSense {
         val prefs = AgentControl.prefs(ctx)
         if (System.currentTimeMillis() - prefs.getLong(KEY_LAST, 0) < MIN_INTERVAL_MS) return
         handler.postDelayed({ shootAndDescribe(ctx, handler) { } }, 3_000)
+    }
+
+    /** Etykiety otoczenia, przy których zdjęcie dodaje kontekst (bez chrapania, rozmów telefonicznych i ciszy). */
+    private val AUDIO_TRIGGERS = setOf("rozmowa", "TV/radio", "kuchnia", "muzyka", "pisanie na klawiaturze")
+
+    /**
+     * Zmiana dźwięku otoczenia (np. zaczyna się rozmowa): zdjęcie, jeśli telefon nie leży ekranem w dół,
+     * nie jest w ruchu ani w ciemności (kieszeń, noc). Wspólny limit z odblokowaniem: najwyżej co 10 min.
+     */
+    fun onAudioContext(ctx: Context, handler: Handler, label: String) {
+        if (label !in AUDIO_TRIGGERS || !isEnabled(ctx)) return
+        if (ctx.getSystemService(PowerManager::class.java).isPowerSaveMode || Notifier.isQuiet(ctx)) return
+        if (System.currentTimeMillis() - AgentControl.prefs(ctx).getLong(KEY_LAST, 0) < MIN_INTERVAL_MS) return
+        Posture.check(ctx, handler) { ok, why ->
+            AgentDb.get(ctx).log("camera", if (ok) "trigger" else "skipped", "$label|$why")
+            if (ok) shootAndDescribe(ctx, handler) { }
+        }
     }
 
     /** Zdjęcie + opis; [done] dostaje opis albo komunikat błędu (wątek tła). */

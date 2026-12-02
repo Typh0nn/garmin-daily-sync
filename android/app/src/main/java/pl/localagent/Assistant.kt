@@ -50,6 +50,7 @@ object DayContext {
         val out = StringBuilder()
         out.appendLine("Teraz: " + SimpleDateFormat("EEEE d MMMM, HH:mm", Locale.forLanguageTag("pl")).format(Date(now)))
         Profile.current(ctx)?.let { out.appendLine("Profil (typowy dzień użytkownika): " + it.data.replace('\n', ' ').take(600)) }
+        Rules.activeSummary(ctx)?.let { out.appendLine("Reguły zatwierdzone przez użytkownika: $it") }
 
         val meetings = CalendarReader.between(ctx, day, day + 86_400_000L)
         if (meetings.isNotEmpty()) {

@@ -31,6 +31,7 @@ class MainActivity : Activity() {
     private var cameraStatus: String? = null
     private var voiceStatus: String? = null
     private var reportStatus: String? = null
+    private var rulesStatus: String? = null
     @Volatile private var lastLlmUi = 0L
     private val hm = SimpleDateFormat("HH:mm", Locale.getDefault())
 
@@ -111,6 +112,7 @@ class MainActivity : Activity() {
 
         watchSection()
         profileSection()
+        rulesSection()
         placesSection()
         ambientSection()
         voiceSection()
@@ -495,6 +497,10 @@ class MainActivity : Activity() {
             render()
         }
         text("Aparat: przedni (selfie) — po odblokowaniu patrzysz w ekran, więc widzi Ciebie i otoczenie za Tobą; wyglądu osób nie opisuje.")
+        text(
+            "Zdjęcie także przy zmianie dźwięku otoczenia (rozmowa, TV/radio, kuchnia, muzyka, klawiatura), " +
+                "gdy telefon nie leży ekranem w dół, nie jest w ruchu ani w ciemności. Wspólny limit: najwyżej co 10 min."
+        )
         Llm.backend?.let { text("Model: $it") }
         Llm.visionError?.let { text("Uwaga: ${it.take(300)}") }
         AgentDb.get(this).since("camera", startOfToday()).filter { it.kind == "summary" }.takeLast(4)
@@ -554,6 +560,79 @@ class MainActivity : Activity() {
                 }
             }
     }
+
+    private fun rulesSection() {
+        header("Reguły")
+        val rules = Rules.load(this)
+        if (rules.isEmpty()) {
+            text(
+                "Propozycje przyjdą same po ${Profile.LEARNING_DAYS}. dniu nauki (dziś dzień ${Profile.learningDay(this)}). " +
+                    "Możesz je zobaczyć wcześniej — policzone z dotychczasowych dni. Żadna reguła nie działa bez Twojego „tak”."
+            )
+        } else {
+            text("Działają tylko zatwierdzone. W ciszy (Nie przeszkadzać, Pora snu) i w trakcie rozmów reguły milczą.")
+        }
+        for (r in rules.values) {
+            text("\n${Rules.title(r.id)} — ${Rules.stateName(r.state)}\n${Rules.describe(r)}\n${r.reason}")
+            val change = "Zmień próg" to { editRule(r) }
+            when (r.state) {
+                Rules.PROPOSED -> row(
+                    "Zatwierdź" to { Rules.setState(this, r.id, Rules.ACTIVE); render() },
+                    change,
+                    "Odrzuć" to { Rules.setState(this, r.id, Rules.REJECTED); render() },
+                )
+                Rules.ACTIVE -> row("Wyłącz" to { Rules.setState(this, r.id, Rules.OFF); render() }, change)
+                else -> row("Włącz" to { Rules.setState(this, r.id, Rules.ACTIVE); render() }, change)
+            }
+        }
+        rulesStatus?.let { text(it) }
+        button(if (rules.isEmpty()) "Pokaż propozycje teraz" else "Przelicz niezatwierdzone propozycje") {
+            rulesStatus = "Liczę propozycje z Twoich danych…"
+            render()
+            Thread {
+                val r = Rules.propose(this)
+                runOnUiThread { rulesStatus = r; render() }
+            }.start()
+        }
+    }
+
+    private fun editRule(r: Rules.Rule) {
+        val params = Rules.PARAMS[r.id].orEmpty()
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), 0) }
+        val fields = params.map { p ->
+            box.addView(TextView(this).apply { text = p.label })
+            EditText(this).apply {
+                isSingleLine = true
+                val v = r.params[p.key] ?: 0
+                setText(if (p.clock) RuleMath.formatHm(v) else v.toString())
+                if (!p.clock) inputType = InputType.TYPE_CLASS_NUMBER
+                box.addView(this)
+            }
+        }
+        AlertDialog.Builder(this)
+            .setTitle(Rules.title(r.id))
+            .setView(box)
+            .setPositiveButton("Zapisz") { _, _ ->
+                val values = params.zip(fields).associate { (p, f) ->
+                    val s = f.text.toString()
+                    p.key to (if (p.clock) RuleMath.parseHm(s) else RuleMath.parseNumber(s, p.range))
+                }
+                rulesStatus = if (values.values.any { it == null }) "Nie zapisano: popraw wartości (zakres podany przy polu)."
+                else { Rules.setParams(this, r.id, values.mapValues { it.value!! }); null }
+                render()
+            }
+            .setNegativeButton("Anuluj", null)
+            .show()
+    }
+
+    /** Kilka przycisków w jednym rzędzie. */
+    private fun row(vararg items: Pair<String, () -> Unit>) = content.addView(LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        items.forEach { (t, onClick) ->
+            addView(Button(this@MainActivity).apply { text = t; setOnClickListener { onClick() } },
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }
+    })
 
     private fun reportsSection() {
         header("Raporty dla Claude")

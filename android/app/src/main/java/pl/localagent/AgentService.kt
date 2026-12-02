@@ -29,10 +29,18 @@ class AgentService : Service() {
     private val cameraType get() = fgTypes and ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA != 0
     @Volatile private var ambientPaused = false // na czas rozmowy głosowej z agentem
 
+    private var lastTick = 0L
+    private var expectedMs = 60_000L
+
     private val tick = object : Runnable {
         override fun run() {
+            // Przerwa w pętli (np. głęboki sen telefonu) — do diagnozy importu z zegarka i reguł.
+            val now = System.currentTimeMillis()
+            if (lastTick > 0 && now - lastTick > 3 * expectedMs) db.log("system", "gap", ((now - lastTick) / 60_000).toString())
+            lastTick = now
             collect()
-            handler.postDelayed(this, if (powerSave()) 5 * 60_000L else 60_000L)
+            expectedMs = if (powerSave()) 5 * 60_000L else 60_000L
+            handler.postDelayed(this, expectedMs)
         }
     }
 
@@ -82,7 +90,7 @@ class AgentService : Service() {
         }
         thread = HandlerThread("agent").apply { start() }
         handler = Handler(thread.looper)
-        ambient = AmbientListener(this, handler, db)
+        ambient = AmbientListener(this, handler, db) { label -> if (cameraType) CameraSense.onAudioContext(this, handler, label) }
         registerReceiver(
             systemReceiver,
             IntentFilter().apply {
@@ -210,6 +218,11 @@ class AgentService : Service() {
             MeetingWatcher.tick(this, db)
         } catch (e: Exception) {
             db.log("error", "meeting_tick", e.toString())
+        }
+        try {
+            Rules.tick(this)
+        } catch (e: Exception) {
+            db.log("error", "rules_tick", e.toString())
         }
         try {
             Reports.tick(this)

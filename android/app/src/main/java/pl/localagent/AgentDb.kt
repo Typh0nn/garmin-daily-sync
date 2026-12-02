@@ -72,6 +72,14 @@ class AgentDb private constructor(ctx: Context) :
 
     data class Count(val day: Int, val source: String, val kind: String, val n: Int)
 
+    /** Czas najnowszego zdarzenia per rodzaj w [source] — świeżość danych, bez wartości. */
+    fun latestTs(source: String): Map<String, Long> {
+        val out = LinkedHashMap<String, Long>()
+        readableDatabase.rawQuery("SELECT kind, MAX(ts) FROM events WHERE source = ? GROUP BY kind", arrayOf(source))
+            .use { c -> while (c.moveToNext()) out[c.getString(0)] = c.getLong(1) }
+        return out
+    }
+
     private fun query(where: String, args: Array<String>, order: String, limit: String?): List<Event> {
         val out = ArrayList<Event>()
         readableDatabase.query(

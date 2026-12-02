@@ -27,7 +27,7 @@ object Gadgetbridge {
 
     private const val KEY_URI = "gb_export_uri"
     private const val KEY_LAST_SYNC = "gb_last_sync_request"
-    private const val KEY_IMPORTED_MOD = "gb_imported_modified"
+    const val KEY_IMPORTED_MOD = "gb_imported_modified"
     const val KEY_LAST_IMPORT = "gb_last_import"
     const val KEY_LAST_COUNT = "gb_last_count"
     const val KEY_MISSING = "gb_missing_tables"

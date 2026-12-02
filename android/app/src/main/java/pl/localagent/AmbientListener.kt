@@ -19,7 +19,12 @@ import com.google.mediapipe.tasks.core.BaseOptions
  *
  * Reakcja: okna ~1 s, stan zmienia się, gdy ta sama etykieta wygra 3 z 4 ostatnich okien (~3–4 s).
  */
-class AmbientListener(private val ctx: Context, private val handler: Handler, private val db: AgentDb) {
+class AmbientListener(
+    private val ctx: Context,
+    private val handler: Handler,
+    private val db: AgentDb,
+    private val onState: (String) -> Unit = {}, // nowa etykieta otoczenia (np. kamera z kontekstu dźwięku)
+) {
 
     private var classifier: AudioClassifier? = null
     private var record: AudioRecord? = null
@@ -110,6 +115,7 @@ class AmbientListener(private val ctx: Context, private val handler: Handler, pr
             state = winner.key
             stateSince = System.currentTimeMillis()
             db.log("audio", "state", winner.key)
+            onState(winner.key)
         }
     }
 
