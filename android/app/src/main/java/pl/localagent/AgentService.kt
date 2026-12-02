@@ -211,6 +211,11 @@ class AgentService : Service() {
         } catch (e: Exception) {
             db.log("error", "meeting_tick", e.toString())
         }
+        try {
+            Reports.tick(this)
+        } catch (e: Exception) {
+            db.log("error", "report_tick", e.toString())
+        }
     }
 
     private fun importWatch() {

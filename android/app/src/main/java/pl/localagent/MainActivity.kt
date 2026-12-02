@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.text.InputType
 import android.view.WindowInsets
 import android.widget.Button
 import android.widget.EditText
@@ -29,6 +30,7 @@ class MainActivity : Activity() {
     private var placeStatus: String? = null
     private var cameraStatus: String? = null
     private var voiceStatus: String? = null
+    private var reportStatus: String? = null
     @Volatile private var lastLlmUi = 0L
     private val hm = SimpleDateFormat("HH:mm", Locale.getDefault())
 
@@ -116,6 +118,7 @@ class MainActivity : Activity() {
         screenSection()
         cameraSection()
         modelSection()
+        reportsSection()
 
         header("Test")
         button("Wyślij testowy popup") {
@@ -550,6 +553,61 @@ class MainActivity : Activity() {
                     else -> button("👁 ${label(pkg)}: czytam", toggle)
                 }
             }
+    }
+
+    private fun reportsSection() {
+        header("Raporty dla Claude")
+        text(
+            "Tylko na prośbę Claude: gdy agent jest włączony, co 30 min zagląda do Twojego prywatnego repo " +
+                "i przy nowej prośbie sam wysyła raport. Zawartość: diagnostyka, podsumowania dnia, rozmowy z czatu. " +
+                "Nigdy: treść i opisy ekranu, odwiedzone strony, kamera. Dane na telefonie zostają."
+        )
+        val repo = Reports.repo(this)
+        text(if (repo == null) "Nieskonfigurowane." else "Repo: $repo · token zapisany")
+        Reports.status(this)?.let { text("Ostatnio: $it") }
+        reportStatus?.let { text(it) }
+        button(if (repo == null) "Skonfiguruj" else "Zmień repo lub token") { configureReports() }
+        if (repo != null) {
+            button("Sprawdź prośbę teraz") {
+                reportStatus = "Sprawdzam…"
+                render()
+                Thread {
+                    Reports.check(this)
+                    runOnUiThread { reportStatus = null; render() }
+                }.start()
+            }
+            button("Usuń konfigurację") { Reports.clear(this); reportStatus = null; render() }
+        }
+    }
+
+    private fun configureReports() {
+        val configured = Reports.repo(this) != null
+        val repo = EditText(this).apply {
+            hint = "właściciel/nazwa, np. Typh0nn/agent-reports"
+            isSingleLine = true
+            setText(Reports.repo(this@MainActivity).orEmpty())
+        }
+        val token = EditText(this).apply {
+            hint = if (configured) "token (puste = bez zmian)" else "token github_pat_…"
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(8), dp(16), 0)
+            addView(repo)
+            addView(token)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Skrzynka raportów")
+            .setView(box)
+            .setPositiveButton("Zapisz") { _, _ ->
+                reportStatus = Reports.configure(this, repo.text.toString().trim(), token.text.toString().trim())
+                    ?: "Zapisane. Stuknij „Sprawdź prośbę teraz”, żeby sprawdzić dostęp."
+                render()
+            }
+            .setNegativeButton("Anuluj", null)
+            .show()
     }
 
     private fun granted(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED

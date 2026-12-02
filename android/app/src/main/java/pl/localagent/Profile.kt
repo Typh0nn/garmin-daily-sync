@@ -93,8 +93,8 @@ object Profile {
         }
     }
 
-    /** Zwięzły skrót jednego dnia (null, gdy brak danych). */
-    fun digest(ctx: Context, dayStart: Long): String? {
+    /** Zwięzły skrót jednego dnia (null, gdy brak danych). [forReport]: bez miejsc i opisów ekranu (raport dla Claude). */
+    fun digest(ctx: Context, dayStart: Long, forReport: Boolean = false): String? {
         val db = AgentDb.get(ctx)
         val dayEnd = dayStart + DAY
         val hm = SimpleDateFormat("HH:mm", Locale.getDefault())
@@ -114,7 +114,7 @@ object Profile {
         val places = PlaceLogic.durations(
             db.since("place", dayStart - 7 * DAY).filter { it.kind == "state" }.map { it.ts to it.data }, dayStart, dayEnd
         ).filter { it.value >= 30 * 60_000L }
-        if (places.isNotEmpty()) parts += "miejsca: " + places.entries.joinToString(", ") { "${it.key} ${it.value / 3_600_000L} h" }
+        if (!forReport && places.isNotEmpty()) parts += "miejsca: " + places.entries.joinToString(", ") { "${it.key} ${it.value / 3_600_000L} h" }
 
         val apps = UsageCollector.durations(db, dayStart, dayEnd).filter { it.first != ctx.packageName }
         if (apps.isNotEmpty()) {
@@ -127,7 +127,7 @@ object Profile {
         val talks = db.since("episode", dayStart).filter { it.kind == "talk" && it.ts < dayEnd + 6 * DayParts.HOUR }
         if (talks.isNotEmpty()) parts += "rozmowy ≥5 min: ${talks.size} (" + talks.joinToString(", ") { it.data.substringBefore('|') } + ")"
 
-        db.since("screen", dayStart).filter { it.kind == "summary" && it.ts < dayEnd }.takeLast(4)
+        if (!forReport) db.since("screen", dayStart).filter { it.kind == "summary" && it.ts < dayEnd }.takeLast(4)
             .takeIf { it.isNotEmpty() }?.let { s -> parts += "ekran: " + s.joinToString("; ") { it.data.substringAfter('|').take(80) } }
 
         if (parts.isEmpty()) return null

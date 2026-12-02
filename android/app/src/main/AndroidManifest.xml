@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Raporty dla Claude (Twoje prywatne repo, tylko na jego prośbę). Biblioteki i tak dokładały to uprawnienie. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <!-- Miejsca (dom/praca/w drodze): lokalizacja co 15 min + nazwa sieci Wi-Fi; zapisywana jest tylko etykieta. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />

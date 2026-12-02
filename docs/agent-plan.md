@@ -8,6 +8,8 @@ czatem albo rozmową głosową.
 
 1. **Wszystko lokalnie.** Dane zdrowotne i obserwacje nigdy nie trafiają do repo ani do chmury.
    Repo służy tylko jako miejsce na kod.
+   **Jedyny wyjątek** (decyzja użytkownika z 2026-12-02): raport dla Claude na jego prośbę, do prywatnego repo-skrzynki
+   (sekcja „Raporty dla Claude”). Aktualizacje aplikacji nigdy nie usuwają zebranych danych.
 2. **Agent obserwuje sam.** Użytkownik ma niczego nie raportować; liczba wymaganych interakcji ma być minimalna.
 3. **Bez surowych zapisów:** dźwięk, tekst z ekranu i zdjęcia są przetwarzane w pamięci.
    Do bazy trafiają tylko etykiety i krótkie opisy.
@@ -244,6 +246,38 @@ czatem albo rozmową głosową.
 - **Zapis:** `screen/summary` = „pakiet|opis”; surowego tekstu nie zapisujemy.
 - **Czat:** dostaje 8 ostatnich opisów z dzisiaj.
   Zmiana po pytaniu użytkownika „o czym pisałem z Claude?” — agent widział tylko czas w aplikacjach.
+
+## Raporty dla Claude
+
+Służą do ulepszania aplikacji. Agent wysyła raport tylko na prośbę Claude, nigdy samoczynnie.
+
+- **Skrzynka:** prywatne repo użytkownika (osobne od tego, publicznego).
+  Token fine-grained ma dostęp tylko do niego (Contents: read/write), nie do kodu aplikacji.
+  Repo i token wpisuje się w sekcji „Raporty dla Claude” na ekranie głównym.
+- **Prośba:** Claude zapisuje w skrzynce `request.json`, np.
+  `{"id": "r20261202-1", "days": 7, "scope": ["diag", "summary", "chat"]}`.
+  - `id`: tylko litery, cyfry, `-` i `_`; nowa prośba = nowe id.
+  - `days`: 1–30 (domyślnie 7).
+  - `scope`: pusty = cały dozwolony zakres.
+- **Odpowiedź:**
+  - Agent, gdy jest włączony, sprawdza skrzynkę co 30 min (nie w trybie oszczędzania energii) albo przyciskiem „Sprawdź prośbę teraz”.
+  - Na nową prośbę sam zapisuje `reports/<id>.json` i zostawia w czacie wpis „📤 Wysłałem raport…”.
+  - Raport nie usuwa niczego z telefonu.
+- **Zawartość (twardy limit w `ReportRules.ALLOWED`):**
+  - `diag`: wersja, uprawnienia i przełączniki, model i backend, status Gadgetbridge,
+    liczba zdarzeń per dzień, źródło i rodzaj (bez treści), błędy (do 200).
+  - `summary`: na każdy dzień:
+    - skrót dnia (sen, stres w porach dnia, kroki, telefon, rozmowy; **bez** miejsc i opisów ekranu),
+    - przewijanie per aplikacja,
+    - minuty etykiet otoczenia,
+    - rozmowy ≥5 min ze stresem (bez tytułów z kalendarza).
+
+    Do tego profil dnia (wersja agenta i użytkownika).
+  - `chat`: rozmowy z czatu agenta.
+  - **Nigdy:** treść i opisy ekranu, historia przeglądania, opisy z kamery.
+- **Dane przy aktualizacji:**
+  - Baza `agent.db` zostaje: ten sam klucz podpisu, a zmiany schematu tylko dodają tabele lub kolumny, nigdy DROP.
+  - Dane usuwa tylko odinstalowanie (kopia zapasowa Androida jest wyłączona).
 
 ## Scenariusz spotkania (Etap 3c)
 

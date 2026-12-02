@@ -9,7 +9,8 @@ data class Event(val ts: Long, val source: String, val kind: String, val data: S
 
 /**
  * Jedna lokalna tabela zdarzeń (oś dnia). Leży w prywatnym katalogu aplikacji,
- * szyfrowanym przez Androida (FBE). Nic stąd nie wychodzi poza telefon.
+ * szyfrowanym przez Androida (FBE). Nic stąd nie wychodzi poza telefon,
+ * poza raportem dla Claude na jego prośbę (zakres w [ReportRules.ALLOWED]).
  *
  * source: usage | calendar | chat | notify | system | agent | error
  */
@@ -26,6 +27,7 @@ class AgentDb private constructor(ctx: Context) :
         db.execSQL("CREATE INDEX events_source_ts ON events(source, ts)")
     }
 
+    // Aktualizacje aplikacji nie ruszają danych: zmiany schematu wyłącznie dodające (nowa tabela/kolumna), nigdy DROP.
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
 
     fun log(source: String, kind: String, data: String = "", ts: Long = System.currentTimeMillis()) {
@@ -56,6 +58,19 @@ class AgentDb private constructor(ctx: Context) :
 
     fun latest(source: String, limit: Int): List<Event> =
         query("source = ?", arrayOf(source), "ts DESC", limit.toString()).reversed()
+
+    /** Liczba zdarzeń per dzień od [from] (0, 1, …), źródło i rodzaj — do diagnostyki, bez treści. */
+    fun counts(from: Long): List<Count> {
+        val out = ArrayList<Count>()
+        readableDatabase.rawQuery(
+            "SELECT (ts - $from) / 86400000, source, kind, COUNT(*) FROM events WHERE ts >= $from " +
+                "GROUP BY 1, 2, 3 ORDER BY 1, 2, 3",
+            null
+        ).use { c -> while (c.moveToNext()) out += Count(c.getInt(0), c.getString(1), c.getString(2), c.getInt(3)) }
+        return out
+    }
+
+    data class Count(val day: Int, val source: String, val kind: String, val n: Int)
 
     private fun query(where: String, args: Array<String>, order: String, limit: String?): List<Event> {
         val out = ArrayList<Event>()
